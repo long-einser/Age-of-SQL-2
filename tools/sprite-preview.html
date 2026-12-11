@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Age of SQL 2 - sprite preview</title>
+<style>
+  body { margin: 0; background: #1d1a14; color: #e8dcc0; font: 13px sans-serif; }
+  #info { position: fixed; top: 6px; right: 10px; background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 4px; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="info">-</div>
+<canvas id="c" width="1880" height="1240"></canvas>
+<script src="../js/ui/sprites.js"></script>
+<script>
+(function () {
+  'use strict';
+  const S = AOS.Sprites;
+  S.init();
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const info = document.getElementById('info');
+  const BLUE = '#2f6fd6';
+  const RED = '#c83232';
+
+  const iso = (ox, oy, x, y) => [ox + (x - y) * 32, oy + (x + y) * 16];
+  const variantOf = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0 & 15;
+
+  // --- Section 1: 12x12 terrain patch with nodes, units, flag, corpses, projectiles
+  const N = 12;
+  function terrainAt(x, y) {
+    if (x < 0 || y < 0 || x >= N || y >= N) return null;
+    const dw = Math.hypot(x - 2, y - 9.5);
+    if (dw < 2.4) return 'water';
+    if (dw < 3.5) return 'sand';
+    if (Math.hypot(x - 8.5, y - 2.5) < 2.2) return 'dirt';
+    if (x >= 9 && y >= 9) return 'sand';
+    return 'grass';
+  }
+  const NEIGHBOURS = [['ne', 0, -1], ['se', 1, 0], ['sw', 0, 1], ['nw', -1, 0]];
+
+  const nodes = [
+    ['tree', 0, 0, 0, 1], ['tree', 1, 0, 1, 1], ['tree', 0, 1, 2, 1], ['tree', 2, 0, 5, 1], ['tree', 1, 1, 8, 1],
+    ['tree', 0, 2, 11, 1], ['tree', 3, 0, 14, 1], ['tree', 2, 1, 4, 0.6], ['tree', 1, 3, 3, 0.15],
+    ['gold', 6, 6, 0, 1], ['gold', 7, 6, 1, 0.4], ['gold', 6, 7, 2, 0.1],
+    ['stone', 9, 6, 0, 1], ['stone', 10, 6, 3, 0.5],
+    ['berries', 4, 5, 0, 1], ['berries', 5, 5, 1, 0.6], ['berries', 4, 6, 2, 0.2],
+  ];
+
+  function drawPatch(ox, oy, t) {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const [cx, cy] = iso(ox, oy, x, y);
+      S.drawTerrain(ctx, terrainAt(x, y), cx, cy, variantOf(x, y), t);
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const tr = terrainAt(x, y);
+      const [cx, cy] = iso(ox, oy, x, y);
+      for (const [side, dx, dy] of NEIGHBOURS) {
+        const nb = terrainAt(x + dx, y + dy);
+        if (nb && nb !== tr) S.drawTerrainEdge(ctx, tr, nb, side, cx, cy);
+      }
+    }
+    const items = [];
+    for (const [kind, x, y, variant, amount] of nodes) {
+      items.push({ d: x + y, draw: () => { const p = iso(ox, oy, x, y); S.drawNode(ctx, kind, p[0], p[1], { variant, amountFrac: amount, time: t }); } });
+    }
+    items.push({ d: 13, draw: () => { const p = iso(ox, oy, 9, 4); S.drawFlag(ctx, p[0], p[1], BLUE, t); } });
+    // Walkers circling in the meadow
+    const carries = ['food', 'wood', 'gold', 'stone', null];
+    carries.forEach((carry, i) => {
+      const a = t * 0.4 + (i * Math.PI * 2) / carries.length;
+      const wx = 6 + Math.cos(a) * 2.3;
+      const wy = 3 + Math.sin(a) * 2.3;
+      const dx = -Math.sin(a), dy = Math.cos(a);
+      const dir = Math.atan2((dx + dy) * 16, (dx - dy) * 32);
+      items.push({ d: wx + wy, draw: () => { const p = iso(ox, oy, wx, wy); S.drawUnit(ctx, 'villager', p[0], p[1], i % 2 ? RED : BLUE, { dir, anim: 'walk', t: t + i * 0.3, carry }); } });
+    });
+    // Gatherers next to resources
+    const workers = [[2.9, 1.3, 'wood', Math.PI], [6.9, 7.2, 'gold', Math.PI], [9.9, 7.1, 'stone', Math.PI], [5, 6.3, 'food', Math.PI]];
+    workers.forEach(([x, y, carry, dir], i) => items.push({ d: x + y, draw: () => { const p = iso(ox, oy, x, y); S.drawUnit(ctx, 'villager', p[0], p[1], BLUE, { dir, anim: 'gather', t: t + i * 0.2, carry }); } }));
+    // Archer duel with projectiles
+    const shooters = [[10.5, 2, 'archer', BLUE, 'arrow'], [10.5, 3.2, 'crossbowman', BLUE, 'bolt']];
+    const target = [10.8, 10.2];
+    shooters.forEach(([x, y, type, color, proj], i) => {
+      items.push({ d: x + y, draw: () => { const p = iso(ox, oy, x, y); S.drawUnit(ctx, type, p[0], p[1], color, { dir: Math.PI * 0.6, anim: 'attack', t: t + i * 0.4 }); } });
+      items.push({ d: 100, draw: () => {
+        const a = iso(ox, oy, x, y), b = iso(ox, oy, target[0], target[1]);
+        S.drawProjectile(ctx, proj, a[0], a[1] - 18, b[0], b[1] - 18, (t * 0.9 + i * 0.5) % 1);
+      } });
+    });
+    items.push({ d: target[0] + target[1], draw: () => { const p = iso(ox, oy, target[0], target[1]); S.drawUnit(ctx, 'swordsman', p[0], p[1], RED, { dir: -Math.PI / 2, anim: 'idle', t }); } });
+    // Corpses fading in a loop
+    [['swordsman', RED, 8.5, 8.2], ['rider', BLUE, 7.5, 9.6], ['villager', RED, 9.6, 10.6]].forEach(([type, color, x, y], i) => {
+      items.push({ d: x + y - 0.5, draw: () => { const p = iso(ox, oy, x, y); S.drawCorpse(ctx, type, p[0], p[1], color, (t + i * 2) % 8); } });
+    });
+    items.sort((a, b) => a.d - b.d).forEach((it) => it.draw());
+  }
+
+  // --- Section 2: buildings, each on a small grass plot
+  const BUILD_CELLS = [
+    ['town_center', 3, {}], ['town_hall', 3, {}], ['house', 2, {}], ['farm', 3, {}], ['barracks', 3, {}],
+    ['archery_range', 3, { color: RED }], ['stable', 3, { color: RED }], ['tower', 1, {}], ['barracks', 3, { progress: 0.3, label: 'barracks 0.3' }],
+    ['house', 2, { progress: 0, label: 'house 0.0' }], ['house', 2, { progress: 0.75, label: 'house 0.75' }], ['tower', 1, { hpFrac: 0.2, color: RED, label: 'tower hp 0.2' }], ['farm', 3, { foodFrac: 0.3, label: 'farm food 0.3' }],
+    ['town_center', 3, { hpFrac: 0.4, color: RED, label: 'tc hp 0.4' }], ['stable', 3, { progress: 0.9, label: 'stable 0.9' }],
+  ];
+
+  function drawBuildings(x0, y0, t) {
+    const cw = 270, ch = 200, cols = 4;
+    const cellCenter = (i) => [x0 + (i % cols) * cw + cw / 2, y0 + Math.floor(i / cols) * ch + 120];
+    BUILD_CELLS.forEach(([type, size], i) => {
+      const [cx, cy] = cellCenter(i);
+      const half = size % 2 === 0 ? 16 : 0;
+      const r = Math.ceil(size / 2) + 1;
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+        S.drawTerrain(ctx, 'grass', cx + (a - b) * 32, cy + (a + b) * 16 + half, (a * 7 + b * 3 + i) & 15, t);
+      }
+    });
+    BUILD_CELLS.forEach(([type, size, o], i) => {
+      const [cx, cy] = cellCenter(i);
+      S.drawBuilding(ctx, type, cx, cy, { size, color: o.color || BLUE, progress: o.progress == null ? 1 : o.progress, hpFrac: o.hpFrac == null ? 1 : o.hpFrac, time: t, foodFrac: o.foodFrac == null ? 1 : o.foodFrac });
+      label(o.label || type, cx, y0 + Math.floor(i / cols) * ch + 196);
+    });
+  }
+
+  // --- Section 3: unit matrix
+  const TYPES = ['villager', 'swordsman', 'archer', 'crossbowman', 'rider'];
+  const ANIMS = ['idle', 'walk', 'attack', 'gather', 'build'];
+  const DIRS = [0, Math.PI];
+
+  function drawUnits(x0, y0, t) {
+    const cw = 66, ch = 58;
+    ctx.fillStyle = '#4f6e2c';
+    ctx.fillRect(x0 - 10, y0 - 34, ANIMS.length * DIRS.length * cw + 60, TYPES.length * 2 * ch + 230);
+    ANIMS.forEach((anim, ai) => DIRS.forEach((dir, di) => label(anim + (di ? ' <' : ' >'), x0 + 60 + (ai * 2 + di) * cw, y0 - 18)));
+    let row = 0;
+    for (const type of TYPES) for (const color of [BLUE, RED]) {
+      label(type.slice(0, 6), x0 + 12, y0 + row * ch + 30);
+      ANIMS.forEach((anim, ai) => DIRS.forEach((dir, di) => {
+        S.drawUnit(ctx, type, x0 + 60 + (ai * 2 + di) * cw, y0 + row * ch + 44, color, { dir, anim, t: t + row * 0.13 });
+      }));
+      row++;
+    }
+    // Villager carry variants in several directions
+    const yc = y0 + row * ch + 50;
+    label('carry', x0 + 12, yc - 14);
+    const carries = ['food', 'wood', 'gold', 'stone'];
+    carries.forEach((carry, i) => {
+      [0, Math.PI * 0.75, -Math.PI * 0.25].forEach((dir, di) => {
+        S.drawUnit(ctx, 'villager', x0 + 60 + (i * 3 + di) * 50, yc, i % 2 ? RED : BLUE, { dir, anim: di === 2 ? 'idle' : 'walk', t, carry });
+      });
+    });
+    const yp = yc + 60;
+    label('corpses / projectiles', x0 + 60, yp - 30);
+    TYPES.forEach((type, i) => S.drawCorpse(ctx, type, x0 + 80 + i * 70, yp, i % 2 ? RED : BLUE, (t * 1.2) % 7));
+    const f = (t * 0.7) % 1;
+    S.drawProjectile(ctx, 'arrow', x0 + 440, yp, x0 + 640, yp - 10, f);
+    S.drawProjectile(ctx, 'bolt', x0 + 440, yp + 10, x0 + 640, yp + 10, (f + 0.4) % 1);
+    S.drawFlag(ctx, x0 + 670, yp + 10, RED, t);
+  }
+
+  function label(text, x, y) {
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillText(text, x + 1, y + 1);
+    ctx.fillStyle = '#f0e4c8';
+    ctx.fillText(text, x, y);
+  }
+
+  let last = performance.now();
+  let avg = 0;
+  function frame(now) {
+    const t = now / 1000;
+    const t0 = performance.now();
+    ctx.fillStyle = '#1d1a14';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawPatch(420, 60, t);
+    drawUnits(30, 520, t);
+    drawBuildings(800, 10, t);
+    const dt = performance.now() - t0;
+    avg = avg * 0.95 + dt * 0.05;
+    if (now - last > 500) {
+      info.textContent = 'draw ' + avg.toFixed(2) + ' ms/frame';
+      last = now;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

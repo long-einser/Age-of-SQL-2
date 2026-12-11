@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Age of SQL 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Menus -->
+  <section id="menu-screen" class="screen">
+    <canvas id="menu-bg"></canvas>
+    <div class="menu-cathedral">
+    <div class="menu-gable"><div class="menu-rose"></div></div>
+    <div class="menu-body">
+    <button class="menu-banner flag-en l" data-lang="en" title="English" aria-label="English"></button>
+    <button class="menu-banner flag-de r" data-lang="de" title="Deutsch" aria-label="Deutsch"></button>
+    <div class="menu-pillar"></div>
+    <div class="menu-frame scroll">
+      <h1 class="logo" aria-label="Age of SQL II">
+        <span class="logo-big">AGE</span>
+        <span class="logo-of">of</span>
+        <span class="logo-big logo-sql">SQL</span>
+        <svg class="logo-two" viewBox="0 0 150 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="logo-red" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#e2412c"/><stop offset="0.45" stop-color="#b01e12"/><stop offset="1" stop-color="#5e0c06"/>
+            </linearGradient>
+            <linearGradient id="logo-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff0b0"/><stop offset="0.5" stop-color="#d9a83a"/><stop offset="1" stop-color="#7a5c1e"/>
+            </linearGradient>
+            <path id="logo-two-shape" d="M6 6 Q75 0 144 6 L144 18 Q120 16 112 22 L112 98 Q120 104 144 102 L144 114 Q75 120 6 114 L6 102 Q30 104 38 98 L38 22 Q30 16 6 18 Z M58 22 L58 98 Q75 101 92 98 L92 22 Q75 19 58 22 Z"/>
+          </defs>
+          <use href="#logo-two-shape" fill="url(#logo-red)" fill-rule="evenodd" stroke="#1d0b05" stroke-width="5" stroke-linejoin="round"/>
+          <use href="#logo-two-shape" fill="none" stroke="url(#logo-gold)" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M12 9 Q75 4 138 9" fill="none" stroke="rgba(255,220,180,0.55)" stroke-width="1.5"/>
+        </svg>
+      </h1>
+      <p class="subtitle" data-i18n="app.subtitle"></p>
+
+      <div class="menu-page" id="page-main">
+        <button class="btn big" data-go="skirmish" data-i18n="menu.skirmish"></button>
+        <button class="btn big" data-go="defender" data-i18n="menu.defender"></button>
+        <button class="btn big" data-go="campaign" data-i18n="menu.campaign"></button>
+        <button class="btn big" data-go="reference" data-i18n="menu.reference"></button>
+        <button class="btn big" data-go="settings" data-i18n="menu.settings"></button>
+      </div>
+
+      <div class="menu-page" id="page-skirmish" hidden>
+        <div class="form">
+          <label><span data-i18n="menu.mode"></span><select id="opt-mode"></select></label>
+          <p class="desc" id="opt-mode-desc"></p>
+          <label><span data-i18n="menu.difficulty"></span><select id="opt-difficulty"></select></label>
+          <label><span data-i18n="menu.mapSize"></span><select id="opt-size"></select></label>
+          <label><span data-i18n="menu.seed"></span>
+            <span class="row"><input id="opt-seed" type="number" min="0" max="999999"><button class="btn small" id="opt-seed-random" data-i18n="menu.randomSeed"></button></span>
+          </label>
+        </div>
+        <button class="btn big gold" id="start-skirmish" data-i18n="menu.start"></button>
+        <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+
+      <div class="menu-page" id="page-defender" hidden>
+        <p class="desc" data-i18n="menu.defenderDesc"></p>
+        <div class="form">
+          <label><span data-i18n="menu.playerName"></span><input id="opt-def-name" type="text" maxlength="20"></label>
+          <label><span data-i18n="menu.mode"></span><select id="opt-def-mode"></select></label>
+          <p class="desc" id="opt-def-mode-desc"></p>
+          <label><span data-i18n="menu.difficulty"></span><select id="opt-def-difficulty"></select></label>
+          <label><span data-i18n="menu.mapSize"></span><select id="opt-def-size"></select></label>
+          <label><span data-i18n="menu.seed"></span>
+            <span class="row"><input id="opt-def-seed" type="number" min="0" max="999999"><button class="btn small" id="opt-def-seed-random" data-i18n="menu.randomSeed"></button></span>
+          </label>
+        </div>
+        <h3 id="highscore-title"></h3>
+        <div id="highscores"></div>
+        <button class="btn big gold" id="start-defender" data-i18n="menu.start"></button>
+        <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+
+      <div class="menu-page" id="page-campaign" hidden>
+        <div class="form">
+          <label><span data-i18n="menu.mode"></span><select id="opt-mode-campaign"></select></label>
+        </div>
+        <ul id="mission-list"></ul>
+        <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+
+      <div class="menu-page" id="page-settings" hidden>
+        <div class="form">
+          <label><span data-i18n="menu.language"></span><select id="opt-lang"></select></label>
+          <label><span data-i18n="menu.speed"></span><span class="row"><input id="opt-speed" type="number" min="0.1" max="10" step="0.1"> x</span></label>
+          <label class="check"><input type="checkbox" id="opt-helpers"><span data-i18n="menu.helpers"></span></label>
+        </div>
+        <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+
+      <div class="menu-page" id="page-reference" hidden>
+        <div class="cheatsheet scroll" id="menu-cheatsheet"></div>
+        <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+    </div>
+    <div class="menu-pillar"></div>
+    </div>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="game-screen" class="screen" hidden>
+    <header id="topbar">
+      <div class="res" title=""><i class="icon food"></i><span data-res="food">0</span></div>
+      <div class="res"><i class="icon wood"></i><span data-res="wood">0</span></div>
+      <div class="res"><i class="icon gold"></i><span data-res="gold">0</span></div>
+      <div class="res"><i class="icon stone"></i><span data-res="stone">0</span></div>
+      <div class="res"><i class="icon pop"></i><span data-res="pop">0 / 0</span></div>
+      <div class="spacer"></div>
+      <div class="title-plate" id="game-title"></div>
+      <div class="spacer"></div>
+      <div class="stat"><span data-i18n="hud.cpm"></span> <b id="cpm">0</b></div>
+      <div class="stat"><span data-i18n="hud.epm"></span> <b id="epm">0</b></div>
+      <div class="stat"><span data-i18n="hud.tpm"></span> <b id="tpm">0</b></div>
+      <div class="stat clock" id="clock">00:00</div>
+      <label class="speed-input" data-i18n-title="hud.speedTitle"><input id="game-speed" type="number" min="0.1" max="10" step="0.1">x</label>
+      <button class="btn small" id="btn-grid">#</button>
+      <button class="btn small" id="btn-helpers" data-i18n="hud.helpers"></button>
+      <button class="btn small" id="btn-pause" data-i18n="hud.pause"></button>
+      <button class="btn small blood" id="btn-menu" data-i18n="hud.menu"></button>
+    </header>
+
+    <div id="middle">
+      <main id="viewport">
+        <canvas id="map"></canvas>
+        <div id="objectives" hidden></div>
+        <div id="toasts"></div>
+        <div id="pinned" hidden></div>
+        <div id="pick-banner" hidden data-i18n="helper.pickHint"></div>
+        <div id="info" hidden></div>
+        <div id="coords"></div>
+        <div id="paused-banner" hidden data-i18n="hud.paused"></div>
+      </main>
+      <aside id="side">
+        <nav class="tabs">
+          <button class="tab active" data-tab="tables" data-i18n="hud.tables"></button>
+          <button class="tab" data-tab="data" data-i18n="hud.data"></button>
+          <button class="tab" data-tab="cheat" data-i18n="hud.cheatsheet"></button>
+        </nav>
+        <div class="tab-body scroll" id="tab-tables"></div>
+        <div class="tab-body scroll" id="tab-data" hidden>
+          <div class="data-bar"><select id="data-table"></select><button class="btn small" id="data-new" hidden data-i18n="helper.new"></button></div>
+          <div id="data-view"></div>
+        </div>
+        <div class="tab-body scroll cheatsheet" id="tab-cheat" hidden></div>
+      </aside>
+    </div>
+
+    <footer id="bottom">
+      <div id="minimap-wrap"><canvas id="minimap" width="240" height="120"></canvas></div>
+      <div id="editor-col">
+        <div id="editor">
+          <pre id="sql-highlight" aria-hidden="true"></pre>
+          <textarea id="sql" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          <ul id="autocomplete"></ul>
+        </div>
+        <div class="editor-bar">
+          <span class="hint" data-i18n="hud.runHint"></span>
+          <button class="btn gold" id="btn-run" data-i18n="hud.run"></button>
+        </div>
+      </div>
+      <div id="output-col">
+        <nav class="tabs">
+          <button class="tab active" data-out="result" data-i18n="hud.result"></button>
+          <button class="tab" data-out="log" data-i18n="hud.log"></button>
+          <button class="tab" data-out="history" id="tab-history" data-i18n="hud.history"></button>
+        </nav>
+        <div class="scroll out-body" id="out-result"></div>
+        <ul class="scroll out-body" id="out-log" hidden></ul>
+        <div class="out-body" id="out-history" hidden>
+          <select id="history-filter"></select>
+          <ul class="scroll" id="history-list"></ul>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <div id="modal" hidden><div class="modal-box" id="modal-box"></div></div>
+
+  <script src="js/shared/data.js"></script>
+  <script src="js/shared/schema.js"></script>
+  <script src="js/shared/campaign.js"></script>
+  <script src="js/ui/i18n.js"></script>
+  <script src="js/ui/sprites.js"></script>
+  <script src="js/ui/renderer.js"></script>
+  <script src="js/ui/menubg.js"></script>
+  <script src="js/ui/editor.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/ui/tablehelper.js"></script>
+  <script src="js/ui/main.js"></script>
+</body>
+</html>

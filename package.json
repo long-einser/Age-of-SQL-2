@@ -1,0 +1,15 @@
+{
+  "name": "age-of-sql-2",
+  "version": "0.1.0",
+  "description": "Real-time strategy game controlled entirely by SQL commands",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "sql.js": "^1.17.0"
+  }
+}

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Design-Vorschau: Gotisch</title>
+<style>
+:root {
+  --stone-1: #6e6a62; --stone-2: #4d4a44; --stone-3: #2c2a27; --stone-hi: #9c978c;
+  --iron: #1d1c1a; --gold: #c9a24a; --gold-hi: #f1d488; --gold-lo: #7a5c1e;
+  --parchment: #e9d9b0; --parchment-2: #d8c493; --ink: #2a1c0e; --blood: #7c1d14; --teal: #2b8a83;
+  --title: 'Old English Text MT', 'UnifrakturMaguntia', 'Palatino Linotype', serif;
+  --serif: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #0a0908; color: var(--parchment); font-family: var(--serif); padding: 24px; }
+h2.sec { font-family: var(--serif); font-weight: normal; color: #aaa; font-size: 15px; margin: 26px 0 8px; }
+
+/* Carved stone: noise-like gradients + bevel */
+.stone {
+  background-color: var(--stone-2);
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,0.06) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 60%, rgba(0,0,0,0.18) 0 2px, transparent 3px),
+    linear-gradient(90deg, transparent 0 47px, rgba(0,0,0,0.35) 47px 49px, transparent 49px),
+    linear-gradient(0deg, transparent 0 23px, rgba(0,0,0,0.35) 23px 25px, transparent 25px),
+    linear-gradient(180deg, var(--stone-1), var(--stone-2) 60%, var(--stone-3));
+  background-size: 13px 11px, 17px 19px, 98px 50px, 98px 50px, 100% 100%;
+  box-shadow: inset 2px 2px 0 var(--stone-hi), inset -2px -2px 0 #141312, inset 0 0 0 4px rgba(0,0,0,0.25);
+}
+.parchment {
+  background: radial-gradient(ellipse at 50% 40%, var(--parchment), var(--parchment-2) 80%, #b89e66);
+  color: var(--ink);
+  box-shadow: inset 0 0 18px rgba(90,60,20,0.55), 0 0 0 2px var(--iron), 0 0 0 4px var(--gold-lo);
+}
+.gilt { border: 2px solid var(--iron); box-shadow: 0 0 0 1px var(--gold), inset 0 0 0 1px var(--gold-lo); }
+
+/* Gothic pointed-arch button */
+.gbtn {
+  font-family: var(--serif); font-size: 16px; color: var(--gold-hi); letter-spacing: 0.5px;
+  background: linear-gradient(180deg, #5a5650, #34322e 55%, #22211f); text-shadow: 0 1px 2px #000;
+  border: 2px solid var(--iron); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 2px rgba(201,162,74,0.35), 0 2px 4px #000;
+  padding: 6px 16px; cursor: pointer; position: relative;
+}
+.gbtn:hover { color: #fff; background: linear-gradient(180deg, #6c675f, #3f3c37 55%, #2a2825); }
+.gbtn.small { font-size: 13px; padding: 3px 10px; }
+.gbtn.blood { background: linear-gradient(180deg, #9b2a1f, #6a160f 55%, #4a0f0a); color: #ffe7b0; }
+.arch { clip-path: polygon(0 18%, 8% 6%, 30% 0, 50% 0, 70% 0, 92% 6%, 100% 18%, 100% 100%, 0 100%); padding-top: 10px; }
+
+/* ------------- Main menu ------------- */
+.menu-scene {
+  width: 1280px; height: 720px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 25%, rgba(70,90,60,0.5), transparent 60%), linear-gradient(#1a1714, #0d0c0a);
+}
+.menu-scene canvas { position: absolute; inset: 0; opacity: 0.35; filter: saturate(0.6) brightness(0.8); }
+.menu-scene::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.85)); pointer-events: none; }
+.cathedral { position: relative; z-index: 1; width: 470px; padding: 0 0 34px; text-align: center; }
+.cathedral .gable { margin: 0 -22px;
+  height: 120px; position: relative; display: flex; align-items: flex-end; justify-content: center;
+  clip-path: polygon(0 100%, 0 55%, 6% 55%, 6% 40%, 12% 40%, 12% 55%, 28% 55%, 50% 0, 72% 55%, 88% 55%, 88% 40%, 94% 40%, 94% 55%, 100% 55%, 100% 100%);
+}
+.rose { position: absolute; left: 50%; top: 40px; width: 58px; height: 58px; margin-left: -29px; border-radius: 50%;
+  background: conic-gradient(from 0deg, #7c1d14 0 12.5%, #23427a 0 25%, #b88a2a 0 37.5%, #23427a 0 50%, #7c1d14 0 62.5%, #23427a 0 75%, #b88a2a 0 87.5%, #23427a 0);
+  box-shadow: 0 0 0 3px var(--iron), 0 0 0 5px var(--gold-lo), inset 0 0 0 10px rgba(0,0,0,0.35), 0 0 14px rgba(255,190,90,0.35); }
+.rose::after { content: ''; position: absolute; inset: 20px; border-radius: 50%; background: radial-gradient(#ffd98a, #b8862a); box-shadow: 0 0 0 2px var(--iron); }
+.cathedral .body { padding: 18px 40px 6px; }
+.logo { font-family: var(--title); font-weight: normal; font-size: 54px; margin: 0; color: var(--gold-hi);
+  text-shadow: 0 2px 0 #3a2a0a, 0 0 18px rgba(240,190,90,0.35); line-height: 1.1; }
+.logo span { color: #e0503c; }
+.subtitle { font-style: italic; color: #d8c493; margin: 6px 0 20px; font-size: 14px; }
+.menu-btn { display: block; width: 300px; margin: 9px auto; font-size: 19px; padding: 12px 0 9px; }
+.menu-btn::before, .menu-btn::after { content: '✠'; color: var(--gold); font-size: 13px; position: absolute; top: 50%; transform: translateY(-40%); opacity: 0.7; }
+.menu-btn::before { left: 16px; } .menu-btn::after { right: 16px; }
+.pillar { position: absolute; top: 120px; bottom: 0; width: 22px; }
+.pillar.l { left: -22px; } .pillar.r { right: -22px; }
+.banner { position: absolute; top: 140px; width: 70px; height: 260px; z-index: 1;
+  background: linear-gradient(90deg, #5c140e, #8a2418 50%, #5c140e); clip-path: polygon(0 0, 100% 0, 100% 88%, 50% 100%, 0 88%);
+  box-shadow: inset 0 0 0 3px var(--gold-lo); display: flex; justify-content: center; padding-top: 40px; font-family: var(--title); color: var(--gold-hi); font-size: 44px; }
+.banner.l { left: 300px; } .banner.r { right: 300px; }
+
+/* ------------- In-game ------------- */
+.game { width: 1280px; height: 760px; display: grid; grid-template-rows: 40px 1fr 220px; background: #000; position: relative; }
+.topbar { display: flex; align-items: center; gap: 4px; padding: 0 8px; position: relative; z-index: 2;
+  border-bottom: 3px solid var(--iron); }
+.topbar::after { /* battlements */
+  content: ''; position: absolute; left: 0; right: 0; bottom: -11px; height: 8px;
+  background: repeating-linear-gradient(90deg, var(--stone-2) 0 18px, transparent 18px 30px);
+  border-bottom: 2px solid transparent; filter: drop-shadow(0 2px 0 var(--iron));
+}
+.res { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; min-width: 88px;
+  background: linear-gradient(#24221f, #141311); border: 1px solid #000; box-shadow: inset 0 0 0 1px rgba(201,162,74,0.35); font-family: var(--mono); color: #fff; font-size: 14px; }
+.res i { width: 18px; height: 18px; display: inline-block; border-radius: 3px; box-shadow: inset 0 0 0 1px #000; }
+.age-plate { margin: 0 auto; padding: 3px 34px; font-family: var(--title); font-size: 20px; color: var(--gold-hi);
+  background: linear-gradient(#3a3733, #1d1c1a); border: 2px solid var(--iron); box-shadow: 0 0 0 1px var(--gold), inset 0 0 8px #000;
+  clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%); }
+.stat { font-size: 12px; color: #cfc5ae; padding: 0 6px; } .stat b { color: var(--gold-hi); font-family: var(--mono); }
+.clock { font-family: var(--mono); font-size: 15px; color: #fff; padding: 2px 8px; background: #141311; border: 1px solid #000; box-shadow: inset 0 0 0 1px rgba(201,162,74,0.35); }
+.speed { width: 48px; font-family: var(--mono); background: #141311; color: #fff; border: 1px solid #000; box-shadow: inset 0 0 0 1px rgba(201,162,74,0.35); text-align: right; padding: 2px 4px; }
+.middle { display: grid; grid-template-columns: 1fr 330px; min-height: 0; }
+.viewport { position: relative; overflow: hidden; }
+.viewport canvas { position: absolute; inset: 0; }
+.toast { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-size: 16px; color: #fff; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.objectives { position: absolute; left: 10px; top: 18px; width: 250px; padding: 10px 14px; font-size: 13px; }
+.objectives h4 { margin: 0 0 4px; font-family: var(--title); font-weight: normal; font-size: 19px; color: var(--blood); }
+.objectives li { margin: 2px 0; } .objectives ul { margin: 0; padding-left: 18px; }
+.side { border-left: 3px solid var(--iron); display: flex; flex-direction: column; padding: 8px; gap: 6px; min-height: 0; }
+.tabs { display: flex; gap: 3px; }
+.tab { flex: 1; font-size: 13px; padding: 5px 0 4px; }
+.tab.on { color: #fff; box-shadow: inset 0 0 0 2px var(--gold), 0 0 6px rgba(240,200,110,0.45); }
+.scroll-panel { flex: 1; overflow: hidden; padding: 10px 12px; font-size: 13px; }
+.tname { font-family: var(--mono); font-weight: bold; color: var(--blood); margin-top: 8px; }
+.tname:first-child { margin-top: 0; }
+.cols { font-family: var(--mono); font-size: 12px; color: #4a3820; padding-left: 10px; }
+.cols b { color: #1d4f8a; font-weight: normal; }
+.bottom { display: grid; grid-template-columns: 260px 1fr 380px; gap: 10px; padding: 14px 12px 10px; border-top: 3px solid var(--iron); position: relative; }
+.bottom::before { /* gold trim */ content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.mini-frame { padding: 8px; display: flex; align-items: center; justify-content: center; position: relative; }
+.mini-frame canvas { transform: none; box-shadow: 0 0 0 2px var(--iron), 0 0 0 3px var(--gold-lo); }
+.corner { position: absolute; width: 16px; height: 16px; background: radial-gradient(circle, var(--gold-hi) 0 3px, var(--gold-lo) 4px, transparent 5px); }
+.corner.tl { left: 2px; top: 2px; } .corner.tr { right: 2px; top: 2px; } .corner.bl { left: 2px; bottom: 2px; } .corner.br { right: 2px; bottom: 2px; }
+.editor-col { display: flex; flex-direction: column; gap: 6px; }
+.editor { flex: 1; padding: 10px 12px; font-family: var(--mono); font-size: 14px; line-height: 1.5; position: relative; }
+.editor .kw { color: #1d4f8a; font-weight: bold; } .editor .str { color: #7c1d14; } .editor .num { color: #2b6a3a; }
+.editor-bar { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cfc5ae; }
+.run { font-size: 16px; padding: 7px 30px 5px; }
+.out { display: flex; flex-direction: column; gap: 4px; }
+.out-body { flex: 1; padding: 8px 10px; font-size: 13px; }
+.out-body .ok { color: #2b6a3a; font-weight: bold; } .out-body .ms { color: #7a6a50; font-size: 12px; }
+.res-table { border-collapse: collapse; font-family: var(--mono); font-size: 12px; margin-top: 4px; }
+.res-table th { background: #3a3733; color: var(--gold-hi); padding: 2px 8px; font-weight: normal; border: 1px solid #1d1c1a; }
+.res-table td { padding: 1px 8px; border: 1px solid #b89e66; }
+.note { color: #999; font-size: 13px; margin: 8px 0 0; max-width: 1280px; }
+</style>
+</head>
+<body>
+<h2 class="sec">1 · Hauptmenü - Steintor mit Spitzbogen, Rosette, Bannern, Fraktur-Titel; dahinter die eigene Karte abgedunkelt</h2>
+<div class="menu-scene">
+  <canvas id="menu-bg" width="1280" height="720"></canvas>
+  <div class="banner l">✠</div><div class="banner r">✠</div>
+  <div class="cathedral">
+    <div class="gable stone"><div class="rose"></div></div>
+    <div class="body stone">
+      <h1 class="logo">Age of <span>SQL</span> II</h1>
+      <p class="subtitle">Ein Echtzeit-Strategiespiel, gesteuert mit SQL</p>
+      <button class="gbtn arch menu-btn">Gefecht</button>
+      <button class="gbtn arch menu-btn">Defender</button>
+      <button class="gbtn arch menu-btn">Kampagne</button>
+      <button class="gbtn arch menu-btn">SQL-Spickzettel</button>
+      <button class="gbtn arch menu-btn">Einstellungen</button>
+    </div>
+    <div class="pillar l stone"></div><div class="pillar r stone"></div>
+  </div>
+</div>
+
+<h2 class="sec">2 · Im Spiel - Steinleisten mit Zinnen oben, Eisenkanten, Goldnieten; Tabellen, Editor und Ausgabe auf Pergament</h2>
+<div class="game">
+  <header class="topbar stone">
+    <div class="res"><i style="background:#c0392b"></i>200</div>
+    <div class="res"><i style="background:#8b5a2b"></i>200</div>
+    <div class="res"><i style="background:#e0b030"></i>100</div>
+    <div class="res"><i style="background:#9a9a9a"></i>200</div>
+    <div class="res"><i style="background:#4a7ac8"></i>5 / 5</div>
+    <div class="age-plate">Gefecht · Standard</div>
+    <span class="stat">Befehle/Min <b>4</b></span>
+    <span class="stat">Events/Min <b>2</b></span>
+    <span class="clock">03:42</span>
+    <input class="speed" value="1.5"><span class="stat">x</span>
+    <button class="gbtn small">#</button>
+    <button class="gbtn small">Hilfen</button>
+    <button class="gbtn small">Pause</button>
+    <button class="gbtn small blood">Menü</button>
+  </header>
+  <div class="middle">
+    <div class="viewport">
+      <canvas id="map"></canvas>
+      <div class="toast">Die Ziele haben sich geändert.</div>
+      <div class="objectives parchment"><h4>Ziele</h4><ul><li>Baue eine Kaserne ✔</li><li>Bilde 5 Milizen aus (3/5)</li><li>Zerstöre den Turm</li></ul></div>
+    </div>
+    <aside class="side stone">
+      <nav class="tabs"><button class="gbtn tab on">Tabellen</button><button class="gbtn tab">Daten</button><button class="gbtn tab">Spickzettel</button></nav>
+      <div class="scroll-panel parchment">
+        <div class="tname">units</div><div class="cols">id, owner, type, x, y, hp, <b>task</b>, <b>target_x</b>, <b>target_y</b>, <b>target_id</b>, carrying</div>
+        <div class="tname">buildings</div><div class="cols">id, owner, type, x, y, hp, progress, <b>rally_x</b>, <b>rally_y</b>, <b>rally_task</b></div>
+        <div class="tname">production</div><div class="cols">id, building_id, unit_type, progress</div>
+        <div class="tname">resources</div><div class="cols">id, type, x, y, amount</div>
+        <div class="tname">players</div><div class="cols">id, food, wood, gold, stone, pop, pop_max</div>
+        <div class="tname">events</div><div class="cols">name, every_seconds, enabled, sql, runs</div>
+        <div class="tname">my_units · idle_villagers · enemies</div><div class="cols">Views</div>
+      </div>
+    </aside>
+  </div>
+  <footer class="bottom stone">
+    <div class="mini-frame parchment"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><canvas id="mini" width="220" height="110"></canvas></div>
+    <div class="editor-col">
+      <div class="editor parchment"><span class="kw">UPDATE</span> units <span class="kw">SET</span> task = <span class="str">'wood'</span><br><span class="kw">WHERE</span> type = <span class="str">'villager'</span> <span class="kw">AND</span> task = <span class="str">'idle'</span>;</div>
+      <div class="editor-bar"><span>Strg+Enter = ausführen · Strg+Leertaste = Vorschläge</span><button class="gbtn arch run">Ausführen</button></div>
+    </div>
+    <div class="out">
+      <nav class="tabs"><button class="gbtn tab small on">Ergebnis</button><button class="gbtn tab small">Meldungen</button><button class="gbtn tab small">Log</button></nav>
+      <div class="out-body parchment"><span class="ok">UPDATE: 3 Zeilen geändert</span><br>3x fällt Holz <span class="ms">· 3 ms</span>
+        <table class="res-table"><tr><th>id</th><th>type</th><th>task</th></tr><tr><td>12</td><td>villager</td><td>wood</td></tr><tr><td>13</td><td>villager</td><td>wood</td></tr></table></div>
+    </div>
+  </footer>
+</div>
+<p class="note">Nur eine Skizze: Farben, Rahmen und Schriften sind das Thema, Inhalte sind Beispiele. Titel in „Old English Text MT“ (bei Windows dabei), Text bleibt in Palatino für die Lesbarkeit, SQL in Consolas.</p>
+
+<script src="../js/shared/data.js"></script>
+<script src="../js/ui/sprites.js"></script>
+<script src="../js/ui/menubg.js"></script>
+<script>
+(function () {
+  const BLUE = '#2f6fd6', RED = '#c83232';
+
+  function scene(canvas, w, h, ox, oy, t) {
+    canvas.width = w; canvas.height = h;
+    AOS.MenuBackground.drawScene(canvas, ox, oy, t);
+  }
+
+  const map = document.getElementById('map');
+  const vp = map.parentElement.getBoundingClientRect();
+  scene(map, vp.width, vp.height, vp.width / 2 - 40, -40, 2);
+  scene(document.getElementById('menu-bg'), 1280, 720, 640, 0, 2);
+
+  const mini = document.getElementById('mini').getContext('2d');
+  mini.fillStyle = '#000'; mini.fillRect(0, 0, 220, 110);
+  mini.save(); mini.translate(110, 0); mini.scale(1, 0.5); mini.rotate(Math.PI / 4);
+  mini.fillStyle = '#3d6b2a'; mini.fillRect(0, 0, 70, 70); mini.fillStyle = '#244a1a'; mini.fillRect(0, 0, 18, 50);
+  mini.fillStyle = BLUE; mini.fillRect(14, 14, 8, 8); mini.fillStyle = RED; mini.fillRect(55, 52, 4, 4);
+  mini.fillStyle = '#000'; mini.fillRect(70, 0, 85, 155); mini.fillRect(0, 70, 155, 85);
+  mini.restore();
+})();
+</script>
+</body>
+</html>
