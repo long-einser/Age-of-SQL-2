@@ -14,7 +14,7 @@ test('start state is queryable', async () => {
 
 test('resources and type tables are read-only', async () => {
   const g = await newGame();
-  for (const sql of ['UPDATE resources SET gold = 99999', 'DELETE FROM unit_types', "INSERT INTO players VALUES (9,'x','y',0)"]) {
+  for (const sql of ['UPDATE resources SET gold = 99999', 'DELETE FROM unit_types', "INSERT INTO players VALUES (9,'x','y',0,0,0)"]) {
     const r = g.run(sql);
     assert.strictEqual(r.ok, false, sql);
     assert.strictEqual(errorKey(r), 'err.readOnlyTable', sql);
@@ -132,6 +132,6 @@ test('peek runs read-only queries without changing the game or the statistics', 
     assert.strictEqual(errorKey(w), 'err.peekReadOnly', sql);
   }
   assert.strictEqual(g.query("SELECT COUNT(*) FROM units WHERE task = 'wood'").rows[0][0], 0);
-  assert.strictEqual(g.state.schedules.length, 0);
+  assert.strictEqual(g.state.schedules[1].length, 0);
   assert.strictEqual(g.state.stats[1].commands, undefined);
 });

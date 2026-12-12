@@ -225,7 +225,7 @@ test('a failing command rolls back its event statements', async () => {
   const g = await newGame({ mode: 'standard' });
   const r = g.run("CREATE EVENT x ON SCHEDULE EVERY 5 SECOND DO SELECT 1; UPDATE units SET hp = 1");
   assert.strictEqual(r.ok, false);
-  assert.strictEqual(g.state.schedules.length, 0);
+  assert.strictEqual(g.state.schedules[1].length, 0);
   assert.strictEqual(g.query('SELECT COUNT(*) FROM events').rows[0][0], 0);
 });
 
@@ -253,15 +253,15 @@ test('events need a town hall from hardcore up and pause while it is missing', a
   const hall = giveTownHall(g);
   assert.ok(g.run(sql).ok);
   g.step(2.1);
-  assert.strictEqual(g.state.schedules[0].runs, 1);
+  assert.strictEqual(g.state.schedules[1][0].runs, 1);
   hall.hp = 0;
   g.step(4.2);
-  assert.strictEqual(g.state.schedules[0].runs, 1);
+  assert.strictEqual(g.state.schedules[1][0].runs, 1);
   assert.strictEqual(eventMessages(g, 'eventsPaused').length, 1);
   giveTownHall(g);
   g.step(0.3);
   assert.strictEqual(eventMessages(g, 'eventsResumed').length, 1);
-  assert.strictEqual(g.state.schedules[0].runs, 2);
+  assert.strictEqual(g.state.schedules[1][0].runs, 2);
 });
 
 test('in nightmare every event run costs 1 gold and is skipped without gold', async () => {
@@ -270,7 +270,7 @@ test('in nightmare every event run costs 1 gold and is skipped without gold', as
   g.state.players[1].res.gold = 2;
   assert.ok(g.run('CREATE EVENT pay ON SCHEDULE EVERY 2 SECOND DO SELECT 1').ok);
   g.step(6.3);
-  assert.strictEqual(g.state.schedules[0].runs, 2);
+  assert.strictEqual(g.state.schedules[1][0].runs, 2);
   assert.strictEqual(g.state.players[1].res.gold, 0);
   const failed = eventMessages(g, 'eventFailed');
   assert.strictEqual(failed.length, 1);
@@ -282,7 +282,7 @@ test('events are free in standard mode', async () => {
   const gold = g.state.players[1].res.gold;
   assert.ok(g.run('CREATE EVENT free ON SCHEDULE EVERY 2 SECOND DO SELECT 1').ok);
   g.step(4.1);
-  assert.strictEqual(g.state.schedules[0].runs, 2);
+  assert.strictEqual(g.state.schedules[1][0].runs, 2);
   assert.strictEqual(g.state.players[1].res.gold, gold);
 });
 

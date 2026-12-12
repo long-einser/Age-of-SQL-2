@@ -9,7 +9,7 @@ function loadHelper() {
   const context = { console, Math, Object, Array, Number, String, JSON, Map, Set, Error };
   context.self = context;
   vm.createContext(context);
-  for (const file of ['js/shared/data.js', 'js/shared/schema.js', 'js/ui/i18n.js', 'js/ui/tablehelper.js']) {
+  for (const file of ['js/shared/data.js', 'js/shared/schema.js', 'js/ui/i18n.js', 'js/ui/player.js', 'js/ui/tablehelper.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
   }
   return context.AOS.TableHelper;

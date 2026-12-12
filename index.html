@@ -42,6 +42,7 @@
         <button class="btn big" data-go="skirmish" data-i18n="menu.skirmish"></button>
         <button class="btn big" data-go="defender" data-i18n="menu.defender"></button>
         <button class="btn big" data-go="campaign" data-i18n="menu.campaign"></button>
+        <button class="btn big" data-go="lan" id="btn-lan" data-i18n="menu.lan" hidden></button>
         <button class="btn big" data-go="reference" data-i18n="menu.reference"></button>
         <button class="btn big" data-go="settings" data-i18n="menu.settings"></button>
       </div>
@@ -76,6 +77,37 @@
         <div id="highscores"></div>
         <button class="btn big gold" id="start-defender" data-i18n="menu.start"></button>
         <button class="btn" data-go="main" data-i18n="menu.back"></button>
+      </div>
+
+      <div class="menu-page" id="page-lan" hidden>
+        <div class="form" id="lan-join">
+          <label><span data-i18n="menu.playerName"></span><input id="lan-name" type="text" maxlength="20"></label>
+          <button class="btn big gold" id="lan-connect" data-i18n="lan.join"></button>
+        </div>
+        <div id="lan-lobby" hidden>
+          <p class="desc" id="lan-address"></p>
+          <div class="form">
+            <label><span data-i18n="lan.gameType"></span><select id="lan-type"></select></label>
+            <label><span data-i18n="menu.mode"></span><select id="lan-mode"></select></label>
+            <p class="desc" id="lan-mode-desc"></p>
+            <label><span data-i18n="menu.mapSize"></span><select id="lan-size"></select></label>
+            <label><span data-i18n="menu.seed"></span>
+              <span class="row"><input id="lan-seed" type="number" min="0" max="999999"><button class="btn small" id="lan-seed-random" data-i18n="menu.randomSeed"></button></span>
+            </label>
+            <label><span data-i18n="menu.speed"></span><span class="row"><input id="lan-speed" type="number" min="0.1" max="10" step="0.1"> x</span></label>
+          </div>
+          <table id="lan-slots" class="lan-slots"></table>
+          <p class="desc" id="lan-spectators"></p>
+          <span class="row">
+            <button class="btn" id="lan-ready"></button>
+            <button class="btn" id="lan-spectate" data-i18n="lan.spectate"></button>
+          </span>
+          <p class="desc" id="lan-status"></p>
+          <button class="btn big gold" id="lan-start" data-i18n="menu.start" hidden></button>
+          <div id="lan-chat" class="chat"></div>
+        </div>
+        <p class="desc lan-error" id="lan-error"></p>
+        <button class="btn" data-go="main" id="lan-back" data-i18n="menu.back"></button>
       </div>
 
       <div class="menu-page" id="page-campaign" hidden>
@@ -137,6 +169,8 @@
         <div id="info" hidden></div>
         <div id="coords"></div>
         <div id="paused-banner" hidden data-i18n="hud.paused"></div>
+        <div id="hold-banner" hidden><span id="hold-text"></span><button class="btn small gold" id="hold-resume" data-i18n="mp.resume"></button></div>
+        <div id="game-chat" class="chat" hidden></div>
       </main>
       <aside id="side">
         <nav class="tabs">
@@ -188,12 +222,14 @@
   <script src="js/shared/schema.js"></script>
   <script src="js/shared/campaign.js"></script>
   <script src="js/ui/i18n.js"></script>
+  <script src="js/ui/player.js"></script>
   <script src="js/ui/sprites.js"></script>
   <script src="js/ui/renderer.js"></script>
   <script src="js/ui/menubg.js"></script>
   <script src="js/ui/editor.js"></script>
   <script src="js/ui/hud.js"></script>
   <script src="js/ui/tablehelper.js"></script>
+  <script src="js/ui/lan.js"></script>
   <script src="js/ui/main.js"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ A real-time strategy game in the browser, controlled entirely with SQL. You scou
 
 - Skirmish against an AI, a campaign with 4 missions, and Defender: hold out against endless waves for a highscore
 - Four modes from Standard (pause, helpers, clickable tables that write the SQL for you) to Nightmare
+- LAN game for up to 8 players: free-for-all, teams and co-op Defender, AI players, chat, spectators, gifts to allies via SQL
 - Automate your village with MySQL-style events (`CREATE EVENT ... ON SCHEDULE EVERY 10 SECOND DO ...`)
 - SQL editor with highlighting, autocomplete and a cheat sheet
 - Languages: German, English
@@ -17,6 +18,23 @@ A real-time strategy game in the browser, controlled entirely with SQL. You scou
 
 Double-click `start.cmd` (needs Node.js), or run `node server.js` and open http://localhost:8642.
 A local server is required because browsers block Web Workers and WebAssembly on `file://`.
+
+## LAN game
+
+The LAN game needs the local server; on GitHub Pages the game is single player only.
+
+1. On one PC run `start.cmd`. The browser that opens on this PC is the host.
+2. The lobby shows the address for the others, e.g. `http://192.168.178.22:8642`. Allow Node.js through the Windows firewall for private networks.
+3. Everyone enters a name and joins. The host sets game type, mode, map size (small 4, medium 6, large 8 players), seed and speed, and fills free slots with AI players or closes them. Players pick their team (same team = shared vision, no friendly fire). Whoever has no slot watches.
+4. When everyone is ready, the host starts.
+
+In the game:
+
+- Chat to all or to your team, and mute single players. The chat panel also shows everyone's ping.
+- Send resources to allies: `INSERT INTO tributes (to_player, resource, amount) VALUES (2, 'wood', 100);`
+- Only the host can pause (standard mode only) and change the speed.
+- If a player loses the connection, the game pauses for everyone. Any active player can resume it. The same name in the same browser rejoins. If the host leaves, the game ends for everyone.
+- At the end everyone sees a table that compares all players. Co-op Defender saves one shared highscore.
 
 ## How it works
 
@@ -31,6 +49,7 @@ A local server is required because browsers block Web Workers and WebAssembly on
 - Events (MySQL syntax: `CREATE EVENT name ON SCHEDULE EVERY n SECOND DO ...`, `ALTER EVENT`, `DROP EVENT`, `SHOW EVENTS`) are parsed in `js/worker/sqltext.js`, because SQLite has no events. The engine keeps them in `state.schedules`; `GameDb.runSchedules()` runs due ones in game time through the same path as typed commands, and the `events` table mirrors them.
 - Defender (`js/worker/defender.js`): endless waves from the enemy start, sized by `Data.DEFENDER`; score = enemy unit value / 10 plus a bonus per cleared wave; lost when the last own town center falls. Highscores (top 10 per mode) are stored in `localStorage` under `aos2.highscores`.
 - Mode rules (pause, helpers, automatic builders and return to old work, town hall requirement and gold cost of events) live in `Data.MODES`.
+- LAN game (`server.js`, `server/`): a hand-written WebSocket server (`server/ws.js`, no dependencies) with the lobby (`server/lobby.js`) and the room (`server/room.js`: chat, pause, disconnects). The game itself runs on the server in a worker thread (`server/game-worker.js`) with one `GameDb` per human player, each showing only that player's view; `js/worker/session.js` builds the per-player snapshots for both the browser worker and the server. A query that hangs for 3 seconds restarts the game thread from the last backup.
 - Simulation and database run in a Web Worker. If a query hangs (e.g. an endless recursive CTE), the UI terminates the worker after 3 seconds and restores the last backup (taken every 2 seconds).
 - Tables, columns and writable columns are defined once in `js/shared/schema.js`.
 
@@ -40,7 +59,8 @@ A local server is required because browsers block Web Workers and WebAssembly on
 | --- | --- |
 | `js/shared/` | Game rules, schema, campaign missions (used by UI, worker and tests) |
 | `js/worker/` | Map generator, engine, AI, SQLite layer, worker entry |
-| `js/ui/` | Renderer, sprites, SQL editor, HUD, texts (de/en), app shell |
+| `js/ui/` | Renderer, sprites, SQL editor, HUD, LAN lobby and chat, texts (de/en), app shell |
+| `server/` | LAN server: WebSocket, lobby, room, game thread |
 | `tools/sprite-preview.html` | Preview of all sprites |
 | `test/` | Node tests (`npm test`) |
 

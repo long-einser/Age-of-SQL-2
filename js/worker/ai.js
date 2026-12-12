@@ -1,9 +1,8 @@
-// Computer opponent. It acts through the same engine functions as the player's SQL commands, but without fog of war.
+// Computer players. They act through the same engine functions as the players' SQL commands, but without fog of war.
 (function (root) {
   const AOS = (root.AOS = root.AOS || {});
   const D = AOS.Data;
   const E = AOS.Engine;
-  const P = D.PLAYER_ENEMY;
 
   const LEVELS = {
     easy: { maxVillagers: 12, firstAttack: 600, waveSize: 5, waveGrowth: 1, interval: 240, military: ['barracks'], militaryAt: 10 },
@@ -14,11 +13,17 @@
   const WAR_SPLIT = { food: 0.4, wood: 0.25, gold: 0.28, stone: 0.07 };
 
   function tick(state) {
-    if (state.enemyMode !== 'ai' || state.result) return;
-    const ai = state.ai || (state.ai = { next: 0, attackAt: null, waveSize: null });
+    if (state.result) return;
+    for (const p of Object.values(state.players)) {
+      if (p.isAi && !p.passive && !p.defeated) think(state, p.id);
+    }
+  }
+
+  function think(state, P) {
+    const ai = state.ai[P] || (state.ai[P] = { next: 0, attackAt: null, waveSize: null });
     if (state.time < ai.next) return;
     ai.next = state.time + 1;
-    const cfg = LEVELS[state.difficulty] || LEVELS.normal;
+    const cfg = LEVELS[state.players[P].difficulty] || LEVELS.normal;
     if (ai.attackAt == null) {
       ai.attackAt = cfg.firstAttack;
       ai.waveSize = cfg.waveSize;
@@ -36,18 +41,18 @@
     const has = (type) => buildings.some((b) => b.type === type);
 
     // Villagers.
-    if (tc && villagers.length + queued('villager') < cfg.maxVillagers && tc.queue.length < 2) tryTrain(state, 'villager');
+    if (tc && villagers.length + queued('villager') < cfg.maxVillagers && tc.queue.length < 2) tryTrain(state, P, 'villager');
 
     // Houses before population is capped.
     const pop = E.populationOf(state, P);
     const housePending = buildings.some((b) => b.type === 'house' && b.progress < 1);
-    if (pop.cap < D.POP_MAX && pop.cap - pop.pop <= 3 && !housePending) tryBuild(state, 'house', home, villagers);
+    if (pop.cap < D.POP_MAX && pop.cap - pop.pop <= 3 && !housePending) tryBuild(state, P, 'house', home, villagers);
 
     // Military buildings once the economy runs.
     if (villagers.length >= cfg.militaryAt) {
       for (const type of cfg.military) {
         if (!has(type)) {
-          tryBuild(state, type, home, villagers);
+          tryBuild(state, P, type, home, villagers);
           break;
         }
       }
@@ -59,7 +64,7 @@
     );
     const farms = buildings.filter((b) => b.type === 'farm').length;
     if (!berriesLeft && farms < Math.ceil(villagers.length * ECONOMY_SPLIT.food) && !buildings.some((b) => b.type === 'farm' && b.progress < 1)) {
-      tryBuild(state, 'farm', home, villagers);
+      tryBuild(state, P, 'farm', home, villagers);
     }
 
     // Unfinished buildings need builders.
@@ -97,12 +102,12 @@
       const type = options[Math.floor(state.time / 7) % options.length];
       const foodCost = D.UNIT_TYPES[type].cost.food || 0;
       const reserve = villagers.length < cfg.maxVillagers && foodCost ? 50 : 0;
-      if (state.players[P].res.food >= reserve + foodCost) tryTrain(state, type);
+      if (state.players[P].res.food >= reserve + foodCost) tryTrain(state, P, type);
     }
 
     // Defense: fight intruders near home.
     const intruder = Object.values(state.units).find(
-      (u) => u.owner !== P && Math.hypot(u.x - home.x, u.y - home.y) < 14,
+      (u) => !E.isAlly(state, P, u.owner) && Math.hypot(u.x - home.x, u.y - home.y) < 14,
     );
     if (intruder) {
       for (const s of army) if (s.task !== 'attack') E.issueOrder(state, s, 'attack', null, null, intruder.id);
@@ -111,7 +116,7 @@
 
     // Attack waves.
     if (state.time >= ai.attackAt && army.length >= ai.waveSize) {
-      const target = enemyTarget(state, home);
+      const target = enemyTarget(state, P, home);
       if (target) {
         for (const s of army) E.issueOrder(state, s, 'attack', target.x, target.y, null);
         ai.attackAt = state.time + cfg.interval;
@@ -120,10 +125,10 @@
     }
   }
 
-  function enemyTarget(state, home) {
+  function enemyTarget(state, P, home) {
     let best = null, bestD = Infinity;
     for (const b of Object.values(state.buildings)) {
-      if (b.owner === P) continue;
+      if (E.isAlly(state, P, b.owner)) continue;
       const d = Math.hypot(b.x - home.x, b.y - home.y);
       if (d < bestD) {
         bestD = d;
@@ -131,16 +136,16 @@
       }
     }
     if (best) return best;
-    const u = Object.values(state.units).find((x) => x.owner !== P);
+    const u = Object.values(state.units).find((x) => !E.isAlly(state, P, x.owner));
     return u ? { x: Math.floor(u.x), y: Math.floor(u.y) } : null;
   }
 
-  function tryTrain(state, type) {
+  function tryTrain(state, P, type) {
     const choice = E.chooseTrainingBuilding(state, P, type, null);
     if (choice.building) E.enqueue(state, P, type, choice.building);
   }
 
-  function tryBuild(state, type, home, villagers) {
+  function tryBuild(state, P, type, home, villagers) {
     const def = D.BUILDING_TYPES[type];
     if (!E.canAfford(state.players[P].res, def.cost)) return;
     const spot = E.findBuildSpot(state, P, type, home);

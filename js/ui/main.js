@@ -59,6 +59,7 @@
     $('opt-helpers').checked = settings.helpers;
     $('opt-def-name').value = settings.playerName;
     renderHighscores();
+    AOS.Lan.render();
     applyToolsVisibility();
     renderHistory();
     renderMissions();
@@ -184,10 +185,14 @@
     return kind + ' · ' + t('mode.' + opts.mode);
   }
 
-  function startGame(opts) {
+  // remote: a LAN game; its adapter replaces the worker and talks to the server.
+  function startGame(opts, remote) {
     stopGame();
     game = {
       opts,
+      remote: remote || null,
+      mp: null, // LAN game state from the server: paused, hold, missing, speed, canPause
+      spectator: false,
       mode: opts.mode,
       missionId: opts.missionId || null,
       worker: null,
@@ -218,7 +223,12 @@
     $('out-result').textContent = t('hud.loading');
     $('out-log').innerHTML = '';
     renderer.resize();
-    spawnWorker({ type: 'new', language: settings.lang, opts: Object.assign({ playerName: 'Player' }, opts) });
+    if (remote) {
+      game.worker = remote;
+      remote.onmessage = (e) => onWorkerMessage(remote, e.data);
+    } else {
+      spawnWorker({ type: 'new', language: settings.lang, opts: Object.assign({ playerName: 'Player' }, opts) });
+    }
     updateTopbarButtons();
     applyHelpers();
     applyToolsVisibility();
@@ -257,14 +267,20 @@
     if (!game || worker !== game.worker) return;
     switch (m.type) {
       case 'init':
+        AOS.Player.set(m);
+        game.spectator = !!m.spectator;
         renderer.setWorld(m);
         game.centered = false;
-        worker.postMessage({ type: 'speed', speed: game.speed });
-        if (game.missionId && !game.briefed) {
-          game.briefed = true;
-          setPaused(true, true);
-          showBriefing();
-        } else if (game.paused) worker.postMessage({ type: 'pause', paused: true });
+        // In a LAN game speed and pause belong to the host and come from the server.
+        if (!game.remote) {
+          worker.postMessage({ type: 'speed', speed: game.speed });
+          if (game.missionId && !game.briefed) {
+            game.briefed = true;
+            setPaused(true, true);
+            showBriefing();
+          } else if (game.paused) worker.postMessage({ type: 'pause', paused: true });
+        }
+        applySpectator();
         if (game.loading) $('out-result').textContent = '';
         game.loading = false;
         break;
@@ -303,7 +319,7 @@
     game.snap = m;
     renderer.applySnapshot(m);
     if (!game.centered) {
-      const tc = m.buildings.find((b) => b.owner === D.PLAYER_YOU && b.type === 'town_center') || m.units.find((u) => u.owner === D.PLAYER_YOU);
+      const tc = m.buildings.find((b) => AOS.Player.isMe(b.owner) && b.type === 'town_center') || m.units.find((u) => AOS.Player.isMe(u.owner)) || (AOS.Player.spectator && m.buildings.find((b) => b.type === 'town_center'));
       if (tc) {
         renderer.centerOn(tc.x + (tc.size || 0) / 2, tc.y + (tc.size || 0) / 2);
         game.centered = true;
@@ -324,13 +340,15 @@
     }
     if (m.objectives) AOS.Hud.renderObjectives(m.objectives);
     if (m.defender) AOS.Hud.renderDefender(m.defender);
-    $('paused-banner').hidden = !m.paused || !!m.result;
+    $('paused-banner').hidden = !m.paused || !!m.result || !!(game.mp && game.mp.hold);
     if (m.result && !game.result) onGameOver(m);
+    else if (m.defeated && !game.defeatShown && game.remote) onLanDefeat(m);
     if (selected) refreshInfo();
   }
 
   function onGameOver(m) {
     game.result = m.result;
+    if (game.remote) return onLanGameOver(m);
     if (m.result === 'victory' && game.missionId) {
       const done = completedMissions();
       if (!done.includes(game.missionId)) {
@@ -356,9 +374,14 @@
 
   function runCommand(sql) {
     if (!game || !game.worker || game.result) return;
+    if (game.spectator) {
+      AOS.Hud.showResult({ ok: false, error: 'AOS:' + JSON.stringify({ key: 'mp.spectatorNoSql', params: {} }), results: [] }, sql, false);
+      return;
+    }
     const id = game.nextCmd++;
     game.commandTimes.push(performance.now());
-    const timer = setTimeout(() => onCommandTimeout(id), QUERY_TIMEOUT_S * 1000);
+    // The LAN server has its own watchdog and always answers.
+    const timer = game.remote ? null : setTimeout(() => onCommandTimeout(id), QUERY_TIMEOUT_S * 1000);
     game.pending.set(id, { sql, timer });
     game.worker.postMessage({ type: 'exec', id, sql });
   }
@@ -404,7 +427,7 @@
   }
 
   function refreshLive() {
-    if (!game || game.loading) return;
+    if (!game || game.loading || game.spectator) return;
     if (!$('side').hidden && !$('tab-data').hidden) {
       peek('data', dataSql(), (r) => {
         if (!game) return;
@@ -429,7 +452,7 @@
   function peek(key, sql, onResult) {
     if (game.peeks.has(key)) return;
     const id = game.nextCmd++;
-    const timer = setTimeout(() => onPeekTimeout(key), QUERY_TIMEOUT_S * 1000);
+    const timer = game.remote ? null : setTimeout(() => onPeekTimeout(key), QUERY_TIMEOUT_S * 1000);
     game.peeks.set(key, { id, timer, onResult });
     game.worker.postMessage({ type: 'peek', id, sql });
   }
@@ -552,6 +575,10 @@
   }
 
   function setPaused(paused, force) {
+    if (game && game.remote) {
+      if (lanCanPause()) game.worker.postMessage({ type: 'pause', paused });
+      return;
+    }
     if (!game || (!modeRules().pause && !force)) return;
     game.paused = paused;
     game.worker.postMessage({ type: 'pause', paused });
@@ -559,8 +586,10 @@
   }
 
   function quitToMenu() {
+    const lan = game && game.remote;
     hideModal();
     stopGame();
+    if (lan) AOS.Lan.leave();
     $('game-screen').hidden = true;
     $('menu-screen').hidden = false;
     AOS.MenuBackground.draw($('menu-bg'));
@@ -570,6 +599,7 @@
 
   function openGameMenu() {
     if (!game || game.result) return;
+    if (game.remote) return openLanGameMenu();
     const pausable = modeRules().pause;
     if (pausable) setPaused(true);
     showModal(`<h2>${AOS.HudUtil.esc(t('hud.menu'))}</h2>`, [
@@ -601,6 +631,110 @@
     );
   }
 
+  // ---------- LAN game ----------
+
+  function lanCanPause() {
+    return !!(game && game.mp && game.mp.canPause && AOS.Lan.isHost());
+  }
+
+  // Spectators watch the whole map but type no SQL.
+  function applySpectator() {
+    $('sql').disabled = game.spectator;
+    $('btn-run').disabled = game.spectator;
+    $('game-title').textContent = gameTitle(game.opts) + (game.spectator ? ' · ' + t('lan.spectate') : '');
+  }
+
+  function winnerNames(m) {
+    return (m.winners || []).map((id) => AOS.Player.name(id)).filter(Boolean).join(', ') || '-';
+  }
+
+  // Co-op Defender: one shared entry, saved in every player's browser.
+  function saveLanHighscore(m) {
+    const o = game.opts;
+    const names = AOS.Player.all().filter((p) => !p.isAi).map((p) => p.name).join(' + ');
+    const entry = { name: names, score: m.defender.score, wave: m.defender.wave, time: Math.floor(m.time), difficulty: 'normal', size: o.mapSize, date: new Date().toISOString().slice(0, 10) };
+    const saved = saveHighscore(o.mode, entry);
+    return `<h3>${AOS.HudUtil.esc(t('menu.highscores', { mode: t('mode.' + o.mode) }))}</h3>` + AOS.Hud.highscoreTable(saved.list, saved.rank);
+  }
+
+  function onLanGameOver(m) {
+    const esc = AOS.HudUtil.esc;
+    const result = game.spectator ? 'ended' : m.result;
+    let html = `<h2 class="${result}">${esc(t(m.defender ? 'end.defenderOver' : 'end.' + result))}</h2>`;
+    if (m.defender) {
+      html += `<table class="stats">${[['end.score', m.defender.score], ['end.wave', m.defender.wave], ['end.wavesCleared', m.defender.cleared]]
+        .map(([k, v]) => `<tr><th>${esc(t(k))}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
+    } else {
+      html += `<p>${esc(t('mp.winners', { names: winnerNames(m) }))}</p>`;
+    }
+    if (m.stats) html += AOS.Hud.compareTable(m.stats, m.time, m.winners);
+    if (m.defender && !game.spectator) html += saveLanHighscore(m);
+    showModal(html, [[t('mp.toLobby'), backToLobby]]);
+  }
+
+  // Defeated while the others play on: watch the rest of the game or leave.
+  function onLanDefeat(m) {
+    game.defeatShown = true;
+    showModal(AOS.Hud.endScreen('defeat', m.stats, m.time, null, null), [
+      [t('mp.watch'), () => {
+        hideModal();
+        AOS.Lan.send({ type: 'watch' });
+      }],
+      [t('mp.leave'), quitToMenu],
+    ]);
+  }
+
+  function backToLobby() {
+    hideModal();
+    stopGame();
+    $('game-screen').hidden = true;
+    $('menu-screen').hidden = false;
+    AOS.MenuBackground.draw($('menu-bg'));
+    applyI18n();
+    showPage('lan');
+  }
+
+  function openLanGameMenu() {
+    const host = AOS.Lan.isHost();
+    showModal(`<h2>${AOS.HudUtil.esc(t('hud.menu'))}</h2>`, [
+      [t('menu.resume'), hideModal],
+      [t(host ? 'mp.endForAll' : 'mp.leave'), quitToMenu],
+    ]);
+  }
+
+  function renderHold() {
+    const st = game && game.mp;
+    const box = $('hold-banner');
+    box.hidden = !(st && st.hold);
+    if (box.hidden) return;
+    $('hold-text').textContent = st.missing.length ? t('mp.hold', { names: st.missing.join(', ') }) : t('mp.holdBack');
+    $('hold-resume').hidden = game.spectator || !!game.defeatShown;
+  }
+
+  // Callbacks of the LAN connection (js/ui/lan.js).
+  const lanGame = {
+    start: (remote, opts) => startGame(opts, remote),
+    inGame: () => !!(game && game.remote),
+    state(st) {
+      if (!game || !game.remote) return;
+      game.mp = st;
+      game.paused = st.paused;
+      game.speed = st.speed;
+      renderHold();
+      updateTopbarButtons();
+    },
+    notice(text) {
+      if (!game || !game.remote) return;
+      AOS.Hud.log(text, 'warn', game.snap ? game.snap.time : 0);
+      AOS.Hud.toast(text, 'warn');
+    },
+    ended(text) {
+      if (!game || !game.remote) return;
+      stopGame();
+      showModal(`<h2>${AOS.HudUtil.esc(t('mp.gameOver'))}</h2><p>${AOS.HudUtil.esc(text)}</p>`, [[t('menu.quit'), quitToMenu]]);
+    },
+  };
+
   function showModal(html, buttons) {
     const box = $('modal-box');
     box.innerHTML = html + '<div class="modal-buttons"></div>';
@@ -624,8 +758,9 @@
   function updateTopbarButtons() {
     if (!game) return;
     const rules = modeRules();
-    $('btn-pause').hidden = !rules.pause;
+    $('btn-pause').hidden = game.remote ? !lanCanPause() : !rules.pause;
     $('btn-pause').textContent = game.paused ? t('hud.resume') : t('hud.pause');
+    $('game-speed').disabled = !!game.remote && !AOS.Lan.isHost();
     $('btn-helpers').hidden = !rules.helpToggle;
     $('btn-helpers').classList.toggle('on', helpersOn());
     if (document.activeElement !== $('game-speed')) $('game-speed').value = game.speed;
@@ -695,6 +830,7 @@
   function bindTopbar() {
     $('btn-pause').addEventListener('click', () => setPaused(!game.paused));
     $('btn-menu').addEventListener('click', openGameMenu);
+    $('hold-resume').addEventListener('click', () => AOS.Lan.send({ type: 'resume' }));
     $('game-speed').addEventListener('change', (e) => {
       game.speed = parseSpeed(e.target.value, game.speed);
       e.target.value = game.speed;
@@ -845,7 +981,7 @@
         return;
       }
       if (e.key === 'Home') {
-        const tc = game.snap && game.snap.buildings.find((b) => b.owner === D.PLAYER_YOU && b.type === 'town_center');
+        const tc = game.snap && game.snap.buildings.find((b) => AOS.Player.isMe(b.owner) && b.type === 'town_center');
         if (tc) renderer.centerOn(tc.x + 1.5, tc.y + 1.5);
         return;
       }
@@ -905,6 +1041,18 @@
   bindLiveViews();
   applyI18n();
   AOS.MenuBackground.draw($('menu-bg'));
+  AOS.Lan.init({
+    game: lanGame,
+    fillSelect,
+    parseSpeed,
+    randomSeed,
+    playerName: () => settings.playerName,
+    setPlayerName(name) {
+      settings.playerName = name;
+      saveSettings();
+      $('opt-def-name').value = name;
+    },
+  });
 
   let last = performance.now();
   function frame(now) {

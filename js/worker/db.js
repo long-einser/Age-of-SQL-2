@@ -35,6 +35,9 @@ CREATE TRIGGER buildings_delete BEFORE DELETE ON buildings ${g} BEGIN SELECT _ao
 CREATE TRIGGER production_insert BEFORE INSERT ON production ${g} BEGIN SELECT _aos_train(NEW.unit_type, NEW.building_id); SELECT RAISE(IGNORE); END;
 CREATE TRIGGER production_update BEFORE UPDATE ON production ${g} BEGIN SELECT _aos_deny('production'); END;
 CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _aos_prod_delete(OLD.id); END;
+CREATE TRIGGER tributes_insert BEFORE INSERT ON tributes ${g} BEGIN SELECT _aos_tribute(NEW.from_player, NEW.to_player, NEW.resource, NEW.amount); SELECT RAISE(IGNORE); END;
+CREATE TRIGGER tributes_update BEFORE UPDATE ON tributes ${g} BEGIN SELECT _aos_deny('tributes'); END;
+CREATE TRIGGER tributes_delete BEFORE DELETE ON tributes ${g} BEGIN SELECT _aos_deny('tributes'); END;
 `;
     return sql;
   }
@@ -79,9 +82,11 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
 
   class GameDb {
     // describeError turns a raw error message into the text stored in events.last_error.
-    constructor(SQL, state, describeError) {
+    // playerId: whose view this database shows and whose commands it runs.
+    constructor(SQL, state, describeError, playerId) {
       this.db = new SQL.Database();
       this.state = state;
+      this.pid = playerId || YOU;
       this.describeError = describeError || ((raw) => raw);
       this.engineMode = false;
       this.pending = null;
@@ -109,6 +114,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
         self.onBuildingUpdate(rowObj(BUILDING_COLS, args.slice(0, BUILDING_COLS.length)), rowObj(BUILDING_COLS, args.slice(BUILDING_COLS.length)))));
       db.create_function('_aos_building_delete', (id) => self.onBuildingDelete(id));
       db.create_function('_aos_prod_delete', (id) => self.onProductionDelete(id));
+      db.create_function('_aos_tribute', (from, to, resource, amount) => self.onTribute(from, to, resource, amount));
       db.create_function('dist', (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1));
     }
 
@@ -129,9 +135,9 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
         ]);
       }
       for (const p of Object.values(this.state.players)) {
-        db.run('INSERT INTO players VALUES (?,?,?,?)', [p.id, p.name, p.color, p.isAi ? 1 : 0]);
+        db.run('INSERT INTO players VALUES (?,?,?,?,?,?)', [p.id, p.name, p.color, p.isAi ? 1 : 0, p.team, p.id === this.pid ? 1 : 0]);
       }
-      db.run('INSERT INTO resources (player_id) VALUES (?)', [YOU]);
+      db.run('INSERT INTO resources (player_id) VALUES (?)', [this.pid]);
       db.run('INSERT INTO game (time, map_size, mode, difficulty) VALUES (0, ?, ?, ?)', [this.state.size, this.state.mode, this.state.difficulty]);
       this.engineMode = false;
     }
@@ -143,6 +149,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
         building: db.prepare('INSERT INTO buildings VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'),
         event: db.prepare(`INSERT INTO events VALUES (${EVENT_COLS.map(() => '?').join(',')})`),
         prod: db.prepare('INSERT INTO production VALUES (?,?,?,?)'),
+        tribute: db.prepare('INSERT INTO tributes VALUES (?,?,?,?,?,?)'),
         nodeIns: db.prepare('INSERT INTO resource_nodes VALUES (?,?,?,?,?,?)'),
         nodeUpd: db.prepare('UPDATE resource_nodes SET amount = ? WHERE id = ?'),
         nodeDel: db.prepare('DELETE FROM resource_nodes WHERE id = ?'),
@@ -161,10 +168,13 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       this.engineMode = true;
       db.exec('BEGIN');
       try {
-        db.exec('DELETE FROM units; DELETE FROM buildings; DELETE FROM production; DELETE FROM events;');
+        db.exec('DELETE FROM units; DELETE FROM buildings; DELETE FROM production; DELETE FROM events; DELETE FROM tributes;');
+        for (const tr of s.tributes || []) {
+          if (tr.from === this.pid || tr.to === this.pid) st.tribute.run([tr.id, tr.from, tr.to, tr.resource, tr.amount, tr.time]);
+        }
         for (const u of Object.values(s.units)) {
-          const own = u.owner === YOU;
-          if (!own && !E.isVisibleTo(s, YOU, u)) continue;
+          const own = u.owner === this.pid;
+          if (!own && !E.isVisibleTo(s, this.pid, u)) continue;
           st.unit.run([
             u.id, u.owner, u.type, Math.floor(u.x), Math.floor(u.y), Math.ceil(u.hp),
             own ? u.task : null, own ? nullableInt(u.tx) : null, own ? nullableInt(u.ty) : null, own ? u.tid : null,
@@ -172,18 +182,18 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
           ]);
         }
         for (const b of Object.values(s.buildings)) {
-          const own = b.owner === YOU;
-          if (!own && !E.isVisibleTo(s, YOU, b)) continue;
+          const own = b.owner === this.pid;
+          if (!own && !E.isVisibleTo(s, this.pid, b)) continue;
           st.building.run([
             b.id, b.owner, b.type, b.x, b.y, Math.ceil(b.hp), Math.floor(b.progress * 100),
             own ? b.rallyX : null, own ? b.rallyY : null, own ? b.rallyTask : null, null, null,
           ]);
           if (own) for (const q of b.queue) st.prod.run([q.id, b.id, q.type, Math.floor(q.progress * 100)]);
         }
-        for (const e of s.schedules) {
+        for (const e of s.schedules[this.pid]) {
           st.event.run([e.name, e.every, e.enabled ? 1 : 0, e.sql, e.runs, nullableInt(e.lastRun), e.enabled ? nullableInt(e.nextRun) : null, e.lastError]);
         }
-        const explored = s.explored[YOU];
+        const explored = s.explored[this.pid];
         for (const [id, amount] of this.nodeRows) {
           const node = s.nodes[id];
           if (!node) {
@@ -204,9 +214,9 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
           this.mapRows[i] = 1;
           st.map.run([i % s.size, Math.floor(i / s.size), D.TERRAIN[s.terrain[i]]]);
         }
-        const r = s.players[YOU].res;
-        const pop = E.populationOf(s, YOU);
-        st.res.run([Math.floor(r.food), Math.floor(r.wood), Math.floor(r.gold), Math.floor(r.stone), pop.pop, pop.cap, YOU]);
+        const r = s.players[this.pid].res;
+        const pop = E.populationOf(s, this.pid);
+        st.res.run([Math.floor(r.food), Math.floor(r.wood), Math.floor(r.gold), Math.floor(r.stone), pop.pop, pop.cap, this.pid]);
         const d = s.defender;
         st.time.run([Math.floor(s.time), d ? d.wave : null, d ? Math.ceil(d.nextAt - s.time) : null, d ? d.score : null]);
         st.seq.run([s.nextId - 1]);
@@ -228,7 +238,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
 
     onTrain(type, buildingId) {
       const p = this.requirePending();
-      const choice = E.chooseTrainingBuilding(this.state, YOU, type, buildingId == null ? null : buildingId, p.reserved, p.queueAdd);
+      const choice = E.chooseTrainingBuilding(this.state, this.pid, type, buildingId == null ? null : buildingId, p.reserved, p.queueAdd);
       if (choice.error) fail(choice.error);
       addCost(p.reserved, D.UNIT_TYPES[type].cost);
       p.queueAdd[choice.building.id] = (p.queueAdd[choice.building.id] || 0) + 1;
@@ -239,7 +249,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     onUnitUpdate(oldRow, newRow) {
       const p = this.requirePending();
       const u = this.state.units[oldRow.id];
-      if (!u || u.owner !== YOU) fail({ key: 'err.notYourUnit', params: { id: oldRow.id } });
+      if (!u || u.owner !== this.pid) fail({ key: 'err.notYourUnit', params: { id: oldRow.id } });
       for (const col of UNIT_COLS) {
         if (!UNIT_WRITABLE.includes(col) && !sameValue(oldRow[col], newRow[col])) {
           fail({ key: 'err.readOnlyColumn', params: { column: col, table: 'units', writable: UNIT_WRITABLE.join(', ') } });
@@ -247,16 +257,27 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       }
       const task = newRow.task == null ? 'idle' : String(newRow.task).toLowerCase();
       const tid = newRow.target_id == null ? null : Number(newRow.target_id);
-      const e = E.validateOrder(this.state, YOU, u, task, numOrNull(newRow.target_x), numOrNull(newRow.target_y), tid, p.placedIds);
+      const e = E.validateOrder(this.state, this.pid, u, task, numOrNull(newRow.target_x), numOrNull(newRow.target_y), tid, p.placedIds);
       if (e) fail(e);
       p.orders.set(u.id, { task, tx: numOrNull(newRow.target_x), ty: numOrNull(newRow.target_y), tid });
+      return 1;
+    }
+
+    onTribute(from, to, resource, amount) {
+      const p = this.requirePending();
+      if (from != null && from !== this.pid) fail({ key: 'err.tributeFrom' });
+      const res = resource == null ? '' : String(resource).toLowerCase();
+      const e = E.validateTribute(this.state, this.pid, Number(to), res, Number(amount), p.reserved);
+      if (e) fail(e);
+      addCost(p.reserved, { [res]: Number(amount) });
+      p.tributes.push({ to: Number(to), resource: res, amount: Number(amount) });
       return 1;
     }
 
     onUnitDelete(id) {
       const p = this.requirePending();
       const u = this.state.units[id];
-      if (!u || u.owner !== YOU) fail({ key: 'err.notYourUnit', params: { id } });
+      if (!u || u.owner !== this.pid) fail({ key: 'err.notYourUnit', params: { id } });
       p.kills.add(id);
       return 1;
     }
@@ -264,20 +285,20 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     onBuildingInsert(row) {
       const s = this.state;
       const p = this.requirePending();
-      if (row.owner !== YOU) fail({ key: 'err.ownerFixed' });
+      if (row.owner !== this.pid) fail({ key: 'err.ownerFixed' });
       if (row.hp != null || (row.progress != null && row.progress !== 0)) fail({ key: 'err.insertColumns', params: { columns: 'type, x, y, near_x, near_y, rally_x, rally_y, rally_task' } });
       if (row.id < s.nextId || p.placedIds.includes(row.id)) fail({ key: 'err.idAuto' });
       const type = String(row.type);
-      const e = E.validateBuildingType(s, YOU, type, p.reserved, p.places);
+      const e = E.validateBuildingType(s, this.pid, type, p.reserved, p.places);
       if (e) fail(e);
       let spot = { x: row.x, y: row.y };
       if (row.x == null && row.y == null) {
         if ((row.near_x == null) !== (row.near_y == null)) fail({ key: 'err.bothCoords' });
-        const center = row.near_x != null ? { x: Math.floor(numOrNull(row.near_x)), y: Math.floor(numOrNull(row.near_y)) } : E.homeOf(s, YOU);
-        spot = center && E.findBuildSpot(s, YOU, type, center, p.places);
+        const center = row.near_x != null ? { x: Math.floor(numOrNull(row.near_x)), y: Math.floor(numOrNull(row.near_y)) } : E.homeOf(s, this.pid);
+        spot = center && E.findBuildSpot(s, this.pid, type, center, p.places);
         if (!spot) fail({ key: 'err.noBuildSpot', params: { what: type } });
       } else {
-        const f = E.validateFootprint(s, YOU, type, row.x, row.y, p.places);
+        const f = E.validateFootprint(s, this.pid, type, row.x, row.y, p.places);
         if (f) fail(f);
       }
       addCost(p.reserved, D.BUILDING_TYPES[type].cost);
@@ -291,7 +312,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       const p = this.requirePending();
       const b = this.state.buildings[oldRow.id];
       const pending = p.placedIds.includes(oldRow.id);
-      if (!pending && (!b || b.owner !== YOU)) fail({ key: 'err.notYourBuilding', params: { id: oldRow.id } });
+      if (!pending && (!b || b.owner !== this.pid)) fail({ key: 'err.notYourBuilding', params: { id: oldRow.id } });
       for (const col of BUILDING_COLS) {
         if (!BUILDING_WRITABLE.includes(col) && !sameValue(oldRow[col], newRow[col])) {
           fail({ key: 'err.readOnlyColumn', params: { column: col, table: 'buildings', writable: BUILDING_WRITABLE.join(', ') } });
@@ -304,7 +325,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     onBuildingDelete(id) {
       const p = this.requirePending();
       const b = this.state.buildings[id];
-      if (!b || b.owner !== YOU) fail({ key: 'err.notYourBuilding', params: { id } });
+      if (!b || b.owner !== this.pid) fail({ key: 'err.notYourBuilding', params: { id } });
       p.demolish.add(id);
       return 1;
     }
@@ -312,7 +333,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     onProductionDelete(id) {
       const p = this.requirePending();
       const found = E.findProduction(this.state, id);
-      if (!found || found.building.owner !== YOU) fail({ key: 'err.noSuchProduction', params: { id } });
+      if (!found || found.building.owner !== this.pid) fail({ key: 'err.noSuchProduction', params: { id } });
       p.cancels.add(id);
       return 1;
     }
@@ -391,7 +412,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     eventCommand(ev, text) {
       const s = this.state;
       const p = this.pending;
-      if (!p.schedules) p.schedules = s.schedules.map((e) => Object.assign({}, e));
+      if (!p.schedules) p.schedules = s.schedules[this.pid].map((e) => Object.assign({}, e));
       const list = p.schedules;
       if (ev.kind === 'show') {
         const columns = ['name', 'every_seconds', 'enabled', 'runs', 'last_error', 'sql'];
@@ -419,7 +440,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
           fail({ key: 'err.eventExists', params: { name: ev.name } });
         }
         if (list.length >= D.EVENT_MAX) fail({ key: 'err.eventLimit', params: { max: D.EVENT_MAX } });
-        if (E.modeRules(s).eventsNeedTownHall && !hasTownHall(s)) fail({ key: 'err.eventNeedsTownHall' });
+        if (E.modeRules(s).eventsNeedTownHall && !hasTownHall(s, this.pid)) fail({ key: 'err.eventNeedsTownHall' });
         list.push({
           name: ev.name, every: ev.every, enabled: ev.enabled !== false, sql: ev.bodyText, body: ev.body,
           runs: 0, lastRun: null, nextRun: s.time + ev.every, lastError: null, reported: null,
@@ -451,29 +472,29 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
     // Runs due events; called once per tick after the simulation step.
     runSchedules() {
       const s = this.state;
-      if (!s.schedules.length || s.result) return;
+      if (!s.schedules[this.pid].length || s.result) return;
       const rules = E.modeRules(s);
-      if (rules.eventsNeedTownHall && !hasTownHall(s)) {
-        if (!s.schedulesBlocked) s.events.push({ type: 'eventsPaused', owner: YOU });
-        s.schedulesBlocked = true;
+      if (rules.eventsNeedTownHall && !hasTownHall(s, this.pid)) {
+        if (!s.schedulesBlocked[this.pid]) s.events.push({ type: 'eventsPaused', owner: this.pid });
+        s.schedulesBlocked[this.pid] = true;
         return;
       }
-      if (s.schedulesBlocked) {
-        s.schedulesBlocked = false;
-        s.events.push({ type: 'eventsResumed', owner: YOU });
+      if (s.schedulesBlocked[this.pid]) {
+        s.schedulesBlocked[this.pid] = false;
+        s.events.push({ type: 'eventsResumed', owner: this.pid });
       }
-      const stats = s.stats[YOU];
+      const stats = s.stats[this.pid];
       let fresh = false;
-      for (const e of s.schedules.slice()) {
-        if (!e.enabled || s.time < e.nextRun || !s.schedules.includes(e)) continue;
+      for (const e of s.schedules[this.pid].slice()) {
+        if (!e.enabled || s.time < e.nextRun || !s.schedules[this.pid].includes(e)) continue;
         // The tables lag behind the engine until the next sync; events must see the current state.
         if (!fresh) this.sync();
         fresh = true;
         e.nextRun = s.time + e.every;
-        const res = s.players[YOU].res;
+        const res = s.players[this.pid].res;
         // Every run or skip goes to the UI's command log.
         const logRun = (ok, error, ms, skipped) =>
-          s.events.push({ type: 'eventRun', owner: YOU, name: e.name, sql: e.sql, time: s.time, ok, error, ms, skipped });
+          s.events.push({ type: 'eventRun', owner: this.pid, name: e.name, sql: e.sql, time: s.time, ok, error, ms, skipped });
         if (rules.eventGold && res.gold < rules.eventGold) {
           const raw = 'AOS:' + JSON.stringify({ key: 'err.eventNoGold', params: { name: e.name, gold: rules.eventGold } });
           this.reportEventError(e, raw);
@@ -500,7 +521,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       e.lastError = this.describeError(raw);
       if (e.reported === raw) return;
       e.reported = raw;
-      this.state.events.push({ type: 'eventFailed', owner: YOU, name: e.name, error: raw });
+      this.state.events.push({ type: 'eventFailed', owner: this.pid, name: e.name, error: raw });
     }
 
     runStatement(stmt) {
@@ -525,10 +546,11 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       const s = this.state;
       const summary = {
         orders: {}, placed: [], placedAt: [], trained: {}, cancelled: p.cancels.size, killed: p.kills.size, demolished: p.demolish.size,
-        rally: p.rally.size, autoBuilders: 0, events: p.eventChanges,
+        rally: p.rally.size, autoBuilders: 0, events: p.eventChanges, tributes: p.tributes,
       };
+      for (const tr of p.tributes) E.sendTribute(s, this.pid, tr.to, tr.resource, tr.amount);
       for (const pl of p.places) {
-        E.placeBuilding(s, YOU, pl.type, pl.x, pl.y, pl.id);
+        E.placeBuilding(s, this.pid, pl.type, pl.x, pl.y, pl.id);
         summary.placed.push(pl.type);
         summary.placedAt.push({ id: pl.id, type: pl.type, x: pl.x, y: pl.y });
       }
@@ -547,11 +569,11 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
         summary.orders[o.task] = (summary.orders[o.task] || 0) + 1;
       }
       if (E.modeRules(s).assist) summary.autoBuilders = this.assignBuilders(p);
-      if (p.schedules) s.schedules = p.schedules;
+      if (p.schedules) s.schedules[this.pid] = p.schedules;
       for (const t of p.trains) {
         const b = s.buildings[t.buildingId];
         if (!b) continue;
-        E.enqueue(s, YOU, t.type, b);
+        E.enqueue(s, this.pid, t.type, b);
         summary.trained[t.type] = (summary.trained[t.type] || 0) + 1;
       }
       for (const id of p.cancels) E.cancelProduction(s, id);
@@ -559,7 +581,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       for (const id of p.demolish) {
         const b = s.buildings[id];
         if (!b) continue;
-        if (b.progress === 0) E.refund(s, YOU, D.BUILDING_TYPES[b.type].cost);
+        if (b.progress === 0) E.refund(s, this.pid, D.BUILDING_TYPES[b.type].cost);
         b.hp = 0;
       }
       return summary;
@@ -574,7 +596,7 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       for (const pl of p.places) {
         if (ordered.some((o) => o.task === 'build' && o.tid === pl.id)) continue;
         const b = s.buildings[pl.id];
-        const v = b && E.nearestBuilder(s, YOU, b, (u) => !p.orders.has(u.id) || p.orders.get(u.id).task !== 'build');
+        const v = b && E.nearestBuilder(s, this.pid, b, (u) => !p.orders.has(u.id) || p.orders.get(u.id).task !== 'build');
         if (!v) continue;
         E.issueOrder(s, v, 'build', null, null, b.id);
         p.orders.set(v.id, { task: 'build', tid: b.id });
@@ -603,11 +625,12 @@ CREATE TRIGGER production_delete BEFORE DELETE ON production ${g} BEGIN SELECT _
       rally: new Map(),
       schedules: null,
       eventChanges: [],
+      tributes: [],
     };
   }
 
-  function hasTownHall(state) {
-    return Object.values(state.buildings).some((b) => b.owner === YOU && b.type === 'town_hall' && b.progress >= 1);
+  function hasTownHall(state, owner) {
+    return Object.values(state.buildings).some((b) => b.owner === owner && b.type === 'town_hall' && b.progress >= 1);
   }
 
   function eventResult(sql, changes) {

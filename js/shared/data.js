@@ -57,6 +57,10 @@
   AOS.Data = {
     PLAYER_YOU: 1,
     PLAYER_ENEMY: 2,
+    // Owner of the Defender waves in multiplayer; single player keeps PLAYER_ENEMY for them.
+    PLAYER_WAVES: 9,
+    MAX_PLAYERS: 8,
+    MAP_MAX_PLAYERS: { small: 4, medium: 6, large: 8 },
     RESOURCES,
     UNIT_TYPES,
     BUILDING_TYPES,
@@ -74,7 +78,7 @@
     TERRAIN: ['grass', 'dirt', 'sand', 'water'],
     TICK_SECONDS: 0.1,
     MAX_STEP_SECONDS: 0.2,
-    PLAYER_COLORS: { 1: '#2f6fd6', 2: '#c83232' },
+    PLAYER_COLORS: { 1: '#2f6fd6', 2: '#c83232', 3: '#3a9a3a', 4: '#d8b020', 5: '#2aa7a7', 6: '#8a4ac8', 7: '#e07a20', 8: '#8a8a8a', 9: '#6a1414' },
     MAP_SIZES: { small: 48, medium: 64, large: 96 },
     // tableHelper: clickable data tab that writes SQL for beginners.
     // assist: villagers resume their old work after building/fighting, new foundations get a builder automatically.

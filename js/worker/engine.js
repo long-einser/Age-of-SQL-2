@@ -12,42 +12,72 @@
     return { gathered: { food: 0, wood: 0, gold: 0, stone: 0 }, built: {}, trained: {}, kills: 0, losses: 0 };
   }
 
+  // Slots of the game. Single player: you (team 1) and the enemy (team 2), which only gets a base against the AI.
+  // Multiplayer passes opts.players: [{ id, name, team, ai, difficulty }]; team 0 means no allies.
+  function playerSlots(opts, enemyMode, difficulty) {
+    if (opts.players) return opts.players.map((p) => Object.assign({ base: true }, p));
+    return [
+      { id: YOU, name: opts.playerName || 'You', team: 1, ai: false, base: true },
+      { id: ENEMY, name: 'Enemy', team: 2, ai: true, difficulty, base: enemyMode === 'ai', passive: enemyMode !== 'ai' },
+    ];
+  }
+
   function createGame(opts) {
     const mission = opts.mission || null;
     const size = D.MAP_SIZES[(mission && mission.size) || opts.mapSize] || D.MAP_SIZES.medium;
     const seed = mission ? mission.seed : opts.seed >>> 0;
-    const gen = AOS.MapGen.generate(seed, size);
-    const n = gen.size;
     const startRes = Object.assign({}, D.START_RESOURCES, mission && mission.startResources);
     const enemyMode = mission ? mission.enemy : opts.gameType === 'defender' ? 'defender' : 'ai';
+    const difficulty = (mission && mission.difficulty) || opts.difficulty || 'normal';
+    const multiplayer = !!opts.players;
+    const slots = playerSlots(opts, enemyMode, difficulty);
+    if (multiplayer && enemyMode === 'defender') slots.push({ id: D.PLAYER_WAVES, name: 'Waves', team: -1, ai: true, base: false, passive: true });
+    // Teammates get neighbouring starts; Defender waves come from one extra start.
+    const withBase = slots.filter((p) => p.base).sort((a, b) => (a.team || 99 + a.id) - (b.team || 99 + b.id));
+    const startCount = multiplayer ? withBase.length + (enemyMode === 'defender' ? 1 : 0) : 2;
+    const gen = AOS.MapGen.generate(seed, size, Math.max(2, startCount));
+    const n = gen.size;
+    const players = {}, explored = {}, visible = {}, stats = {};
+    for (const p of slots) {
+      players[p.id] = {
+        id: p.id, name: p.name, team: p.team || 0, color: D.PLAYER_COLORS[p.id], isAi: !!p.ai, passive: !!p.passive,
+        difficulty: p.difficulty || difficulty, defeated: false, res: Object.assign({}, startRes),
+      };
+      explored[p.id] = new Uint8Array(n * n);
+      visible[p.id] = new Uint8Array(n * n);
+      stats[p.id] = newPlayerStats();
+    }
     const state = {
+      multiplayer,
       time: 0,
       seed,
       size: n,
       terrain: gen.terrain,
       block: new Int32Array(n * n),
       mode: opts.mode || 'standard',
-      difficulty: (mission && mission.difficulty) || opts.difficulty || 'normal',
+      difficulty,
       enemyMode,
       nextId: 1,
       nextProdId: 1,
-      players: {
-        [YOU]: { id: YOU, name: opts.playerName || 'You', color: D.PLAYER_COLORS[YOU], isAi: false, res: Object.assign({}, startRes) },
-        [ENEMY]: { id: ENEMY, name: 'Enemy', color: D.PLAYER_COLORS[ENEMY], isAi: true, res: Object.assign({}, startRes) },
-      },
+      players,
       units: {},
       buildings: {},
       nodes: {},
-      explored: { [YOU]: new Uint8Array(n * n), [ENEMY]: new Uint8Array(n * n) },
-      visible: { [YOU]: new Uint8Array(n * n), [ENEMY]: new Uint8Array(n * n) },
-      stats: { [YOU]: newPlayerStats(), [ENEMY]: newPlayerStats() },
+      explored,
+      visible,
+      stats,
       starts: gen.starts,
+      waveOwner: enemyMode === 'defender' ? (multiplayer ? D.PLAYER_WAVES : ENEMY) : null,
+      waveStart: gen.starts[gen.starts.length - 1],
       events: [],
-      ai: null,
+      ai: {},
       missionId: mission ? mission.id : null,
       allowTownHall: !!(mission && mission.allowTownHall),
-      schedules: [],
-      schedulesBlocked: false,
+      schedules: {},
+      schedulesBlocked: {},
+      lastAttackAlert: {},
+      winners: null,
+      tributes: [],
       objectives: mission ? mission.objectives.map((o) => Object.assign({ done: false }, o)) : [],
       waves: mission && mission.waves ? mission.waves.map((w) => Object.assign({ spawned: false }, w)) : [],
       result: null,
@@ -60,8 +90,10 @@
       state.nodes[id] = { id, type: nd.type, resource: def.resource, x: nd.x, y: nd.y, amount: def.amount, max: def.amount, variant: nd.variant };
       state.block[nd.y * n + nd.x] = id;
     }
-    setupBase(state, YOU, gen.starts[0], (mission && mission.extraUnits) || []);
-    if (enemyMode === 'ai') setupBase(state, ENEMY, gen.starts[1], (mission && mission.extraUnits) || []);
+    const extra = (mission && mission.extraUnits) || [];
+    if (multiplayer) withBase.forEach((p, i) => setupBase(state, p.id, gen.starts[i], extra));
+    else for (const p of slots) if (p.base) setupBase(state, p.id, gen.starts[p.id === YOU ? 0 : 1], extra);
+    for (const p of slots) state.schedules[p.id] = [];
     updateVisibility(state);
     return state;
   }
@@ -454,7 +486,7 @@
     for (let ty = y; ty < y + def.size; ty++) {
       for (let tx = x; tx < x + def.size; tx++) {
         const i = ty * state.size + tx;
-        if (owner === YOU && !explored[i]) return err('err.unexplored', { x: tx, y: ty });
+        if (isHuman(state, owner) && !explored[i]) return err('err.unexplored', { x: tx, y: ty });
         if (state.terrain[i] === WATER) return err('err.blockedWater', { x: tx, y: ty });
         if (state.block[i]) return err('err.blockedTile', { x: tx, y: ty, id: state.block[i] });
         for (const b of Object.values(state.buildings)) {
@@ -605,7 +637,7 @@
     if (task === 'attack' && tid != null) {
       const t = getEntity(state, tid);
       if (!t || !isVisibleTo(state, owner, t)) return err('err.targetNotVisible', { id: tid });
-      if (t.owner === owner) return err('err.attackOwn', { id: tid });
+      if (isAlly(state, owner, t.owner)) return err('err.attackOwn', { id: tid });
     }
     if (D.GATHER_TASKS.includes(task) && tid != null) {
       const node = state.nodes[tid];
@@ -617,8 +649,20 @@
     return null;
   }
 
+  // Same player, or both in the same team (team 0 = no allies).
+  function isAlly(state, a, b) {
+    if (a === b) return true;
+    const pa = state.players[a], pb = state.players[b];
+    return !!(pa && pb && pa.team && pa.team === pb.team);
+  }
+
+  function isHuman(state, owner) {
+    const p = state.players[owner];
+    return !!p && !p.isAi;
+  }
+
   function isVisibleTo(state, owner, e) {
-    if (e.owner === owner) return true;
+    if (isAlly(state, owner, e.owner)) return true;
     const vis = state.visible[owner];
     if (e.size) {
       for (let y = e.y; y < e.y + e.size; y++) for (let x = e.x; x < e.x + e.size; x++) if (vis[y * state.size + x]) return true;
@@ -691,7 +735,7 @@
   function nearestEnemyUnit(state, owner, x, y, range) {
     let best = null, bestD = range;
     for (const e of Object.values(state.units)) {
-      if (e.owner === owner || e.hp <= 0) continue;
+      if (e.hp <= 0 || isAlly(state, owner, e.owner)) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= bestD && isVisibleTo(state, owner, e)) {
         bestD = d;
@@ -706,7 +750,7 @@
     let bestD = best ? Math.hypot(best.x - x, best.y - y) : range;
     if (includeBuildings) {
       for (const b of Object.values(state.buildings)) {
-        if (b.owner === owner || b.hp <= 0) continue;
+        if (b.hp <= 0 || isAlly(state, owner, b.owner)) continue;
         const d = distToRect(x, y, b.x, b.y, b.size);
         if (d < bestD && isVisibleTo(state, owner, b)) {
           bestD = d;
@@ -724,9 +768,10 @@
     } else if (!target.size && attacker && !attacker.size && target.task === 'idle' && target.type !== 'villager' && target.engageId == null) {
       target.engageId = attacker.id;
     }
-    if (target.owner === YOU && attacker.owner !== YOU && state.time - (state.lastAttackAlert || -99) > 10) {
-      state.lastAttackAlert = state.time;
-      state.events.push({ type: 'underAttack', x: target.x, y: target.y });
+    const victim = target.owner;
+    if (isHuman(state, victim) && !isAlly(state, victim, attacker.owner) && state.time - (state.lastAttackAlert[victim] || -99) > 10) {
+      state.lastAttackAlert[victim] = state.time;
+      state.events.push({ type: 'underAttack', owner: victim, x: target.x, y: target.y });
     }
   }
 
@@ -777,7 +822,7 @@
   function finishOrder(state, u) {
     const resume = u.resume;
     u.resume = null;
-    if (resume && u.owner === YOU && modeRules(state).assist) issueOrder(state, u, resume.task, resume.tx, resume.ty, null);
+    if (resume && isHuman(state, u.owner) && modeRules(state).assist) issueOrder(state, u, resume.task, resume.tx, resume.ty, null);
     else setIdle(u);
   }
 
@@ -878,7 +923,7 @@
   function findNode(state, u, resource) {
     const cx = u.tx != null ? u.tx : u.x, cy = u.ty != null ? u.ty : u.y;
     const explored = state.explored[u.owner];
-    const checkExplored = u.owner === YOU;
+    const checkExplored = isHuman(state, u.owner);
     const area = areaOf(state, u.x, u.y);
     const workers = new Map();
     for (const o of Object.values(state.units)) {
@@ -990,8 +1035,9 @@
   }
 
   function aiFactor(state, owner) {
-    if (owner !== ENEMY) return 1;
-    return { easy: 0.8, normal: 1, hard: 1.2 }[state.difficulty] || 1;
+    const p = state.players[owner];
+    if (!p || !p.isAi) return 1;
+    return { easy: 0.8, normal: 1, hard: 1.2 }[p.difficulty] || 1;
   }
 
   function removeNode(state, node) {
@@ -1087,11 +1133,27 @@
     state.events.push({ type: 'destroyed', id: b.id, owner: b.owner, building: b.type, x: b.x, y: b.y, size: b.size });
   }
 
+  // Allies share sight: each team is stamped once, then copied to its other members.
   function updateVisibility(state) {
     const n = state.size;
-    for (const owner of [YOU, ENEMY]) {
+    const done = new Map();
+    for (const id of Object.keys(state.players)) {
+      const owner = Number(id);
+      const p = state.players[owner];
+      const group = p.team ? 't' + p.team : 'p' + owner;
+      if (done.has(group)) {
+        const lead = done.get(group);
+        state.visible[owner].set(state.visible[lead]);
+        state.explored[owner].set(state.explored[lead]);
+        continue;
+      }
+      done.set(group, owner);
       const vis = state.visible[owner];
       const exp = state.explored[owner];
+      for (const id2 of Object.keys(state.players)) {
+        const other = Number(id2);
+        if (other !== owner && isAlly(state, owner, other)) for (let i = 0; i < exp.length; i++) exp[i] |= state.explored[other][i];
+      }
       vis.fill(0);
       const stamp = (cx, cy, r) => {
         const r2 = r * r;
@@ -1104,9 +1166,9 @@
           }
         }
       };
-      for (const u of Object.values(state.units)) if (u.owner === owner) stamp(u.x, u.y, D.UNIT_TYPES[u.type].sight);
+      for (const u of Object.values(state.units)) if (isAlly(state, owner, u.owner)) stamp(u.x, u.y, D.UNIT_TYPES[u.type].sight);
       for (const b of Object.values(state.buildings)) {
-        if (b.owner === owner) stamp(b.x + b.size / 2, b.y + b.size / 2, D.BUILDING_TYPES[b.type].sight + b.size / 2);
+        if (isAlly(state, owner, b.owner)) stamp(b.x + b.size / 2, b.y + b.size / 2, D.BUILDING_TYPES[b.type].sight + b.size / 2);
       }
     }
   }
@@ -1148,7 +1210,7 @@
       case 'stock':
         return { value: Math.floor(state.players[YOU].res[o.resource]), target: o.amount };
       case 'events':
-        return { value: state.schedules.filter((e) => e.enabled && e.runs > 0).length, target: o.count };
+        return { value: state.schedules[YOU].filter((e) => e.enabled && e.runs > 0).length, target: o.count };
       case 'survive':
         return { value: Math.floor(state.time), target: o.seconds };
       case 'destroy': {
@@ -1161,7 +1223,11 @@
 
   function checkObjectives(state) {
     if (state.defender) {
-      if (AOS.Defender.isLost(state)) finish(state, 'defeat');
+      if (AOS.Defender.isLost(state)) finish(state, 'defeat', []);
+      return;
+    }
+    if (state.multiplayer) {
+      checkElimination(state);
       return;
     }
     if (!hasAnything(state, YOU)) {
@@ -1181,10 +1247,58 @@
     if (!hasAnything(state, ENEMY)) finish(state, 'victory');
   }
 
-  function finish(state, result) {
+  // Multiplayer: players without units and buildings are out; the game ends when only one team (or player) is left.
+  function checkElimination(state) {
+    const contenders = Object.values(state.players).filter((p) => !p.passive);
+    for (const p of contenders) {
+      if (p.defeated || hasAnything(state, p.id)) continue;
+      p.defeated = true;
+      state.events.push({ type: 'playerDefeated', owner: p.id, name: p.name });
+    }
+    const alive = contenders.filter((p) => !p.defeated);
+    const groups = new Set(alive.map((p) => (p.team ? 't' + p.team : 'p' + p.id)));
+    if (groups.size > 1) return;
+    const winners = alive.length ? contenders.filter((p) => isAlly(state, p.id, alive[0].id)).map((p) => p.id) : [];
+    finish(state, winners.includes(YOU) ? 'victory' : 'defeat', winners);
+  }
+
+  // result is player 1's view (single player); winners holds every winning player id.
+  function finish(state, result, winners) {
     if (state.result) return;
     state.result = result;
-    state.events.push({ type: 'gameOver', result });
+    state.winners = winners || (result === 'victory' ? [YOU] : []);
+    state.events.push({ type: 'gameOver', result, winners: state.winners });
+  }
+
+  // Gifts between allies (INSERT INTO tributes). Returns {key, params} when not allowed, else null.
+  function validateTribute(state, from, to, resource, amount, reserved) {
+    const target = state.players[to];
+    if (!target || to === from || target.passive || target.defeated || !isAlly(state, from, to)) return { key: 'err.tributeAlly', params: { player: to } };
+    if (!D.RESOURCES.includes(resource)) return { key: 'err.tributeResource', params: { resource, list: D.RESOURCES.join(', ') } };
+    if (!Number.isInteger(amount) || amount <= 0) return { key: 'err.tributeAmount' };
+    const have = Math.floor(state.players[from].res[resource] - ((reserved && reserved[resource]) || 0));
+    if (amount > have) return { key: 'err.tributeShort', params: { resource, have } };
+    return null;
+  }
+
+  function sendTribute(state, from, to, resource, amount) {
+    state.players[from].res[resource] -= amount;
+    state.players[to].res[resource] += amount;
+    const list = state.tributes || (state.tributes = []);
+    const t = { id: list.length + 1, from, to, resource, amount, time: Math.floor(state.time) };
+    list.push(t);
+    for (const [pid, key] of [[from, 'tributeSent'], [to, 'tributeReceived']]) {
+      const st = state.stats[pid];
+      st[key] = (st[key] || 0) + amount;
+    }
+    state.events.push({ type: 'tributeSent', owner: from, to, resource, amount });
+    state.events.push({ type: 'tributeReceived', owner: to, from, resource, amount });
+    return t;
+  }
+
+  function resultFor(state, owner) {
+    if (!state.result) return null;
+    return state.winners.includes(owner) ? 'victory' : 'defeat';
   }
 
   AOS.Engine = {
@@ -1218,6 +1332,11 @@
     findPath,
     getEntity,
     isVisibleTo,
+    isAlly,
+    validateTribute,
+    sendTribute,
+    isHuman,
+    resultFor,
     areaOf,
     rectReachable,
     objectiveProgress,

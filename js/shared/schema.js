@@ -38,20 +38,28 @@
       ['name', 'TEXT PRIMARY KEY'], ['every_seconds', 'INTEGER'], ['enabled', 'INTEGER'], ['sql', 'TEXT'], ['runs', 'INTEGER'],
       ['last_run', 'INTEGER'], ['next_run', 'INTEGER'], ['last_error', 'TEXT'],
     ] },
-    { name: 'players', readOnly: true, columns: [['id', 'INTEGER PRIMARY KEY'], ['name', 'TEXT'], ['color', 'TEXT'], ['is_ai', 'INTEGER']] },
+    { name: 'players', readOnly: true, columns: [
+      ['id', 'INTEGER PRIMARY KEY'], ['name', 'TEXT'], ['color', 'TEXT'], ['is_ai', 'INTEGER'], ['team', 'INTEGER'], ['is_you', 'INTEGER'],
+    ] },
+    // Gifts to allies: INSERT INTO tributes (to_player, resource, amount). Shows what you gave and got.
+    { name: 'tributes', columns: [
+      ['id', 'INTEGER PRIMARY KEY'], ['from_player', 'INTEGER'], ['to_player', 'INTEGER'], ['resource', 'TEXT'], ['amount', 'INTEGER'], ['time', 'INTEGER'],
+    ], writable: [], insertOnly: ['to_player', 'resource', 'amount'] },
     { name: 'game', readOnly: true, columns: [
       ['time', 'INTEGER'], ['map_size', 'INTEGER'], ['mode', 'TEXT'], ['difficulty', 'TEXT'],
       ['wave', 'INTEGER'], ['next_wave', 'INTEGER'], ['score', 'INTEGER'],
     ] },
   ];
 
-  // Shortcut views; read only, they share the columns of their base table.
+  // Shortcut views; read only, they share the columns of their base table. "You" and your allies come from the players table.
+  const ME = '(SELECT id FROM players WHERE is_you = 1)';
+  const ALLIES = '(SELECT p.id FROM players p, players me WHERE me.is_you = 1 AND (p.id = me.id OR (p.team <> 0 AND p.team = me.team)))';
   const views = [
-    { name: 'my_units', base: 'units', where: 'owner = 1' },
-    { name: 'idle_villagers', base: 'units', where: "owner = 1 AND type = 'villager' AND task = 'idle'" },
-    { name: 'enemies', base: 'units', where: 'owner <> 1' },
-    { name: 'my_buildings', base: 'buildings', where: 'owner = 1' },
-    { name: 'enemy_buildings', base: 'buildings', where: 'owner <> 1' },
+    { name: 'my_units', base: 'units', where: `owner = ${ME}` },
+    { name: 'idle_villagers', base: 'units', where: `owner = ${ME} AND type = 'villager' AND task = 'idle'` },
+    { name: 'enemies', base: 'units', where: `owner NOT IN ${ALLIES}` },
+    { name: 'my_buildings', base: 'buildings', where: `owner = ${ME}` },
+    { name: 'enemy_buildings', base: 'buildings', where: `owner NOT IN ${ALLIES}` },
   ];
   for (const v of views) {
     const base = tables.find((t) => t.name === v.base);

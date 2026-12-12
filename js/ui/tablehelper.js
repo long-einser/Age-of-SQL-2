@@ -3,7 +3,6 @@
 (function (root) {
   const AOS = (root.AOS = root.AOS || {});
   const D = AOS.Data;
-  const YOU = D.PLAYER_YOU;
   const t = (k, p) => AOS.I18n.t(k, p);
   const TARGETS_PER_GROUP = 4;
 
@@ -20,7 +19,7 @@
   }
 
   function isOwn(base, row) {
-    return base === 'production' || row.owner === YOU;
+    return base === 'production' || AOS.Player.isMe(row.owner);
   }
 
   function literal(v) {
@@ -37,7 +36,7 @@
 
   // Which rows an UPDATE should hit, from "only this one" to "all of this kind".
   function scopes(base, row) {
-    const own = `owner = ${YOU} AND type = ${literal(row.type)}`;
+    const own = `owner = ${AOS.Player.me} AND type = ${literal(row.type)}`;
     const list = [{ key: 'one', where: `id = ${row.id}`, params: { id: row.id } }];
     const name = t((base === 'units' ? 'unit.' : 'building.') + row.type);
     list.push({ key: 'type', where: own, params: { type: name } });
@@ -132,13 +131,13 @@
     const w = ctx.world;
     if (!w) return [];
     const items = [];
-    const enemies = [...w.units.values(), ...w.buildings.values()].filter((e) => e.owner !== YOU && e.hp > 0);
+    const enemies = [...w.units.values(), ...w.buildings.values()].filter((e) => !AOS.Player.isAlly(e.owner) && e.hp > 0);
     for (const e of nearest(enemies, row)) {
       const name = t((e.size ? 'building.' : 'unit.') + e.type);
       items.push({ label: t('helper.target.attack', { name, id: e.id, x: Math.floor(e.x), y: Math.floor(e.y) }), value: unitOrder('attack', { id: e.id }) });
     }
     if (row.type !== 'villager') return items;
-    const own = [...w.buildings.values()].filter((b) => b.owner === YOU);
+    const own = [...w.buildings.values()].filter((b) => AOS.Player.isMe(b.owner));
     for (const b of nearest(own.filter((b) => b.progress < 1), row)) {
       items.push({ label: t('helper.target.build', { name: t('building.' + b.type), id: b.id }), value: unitOrder('build', { id: b.id }) });
     }

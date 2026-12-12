@@ -3,7 +3,6 @@
   const AOS = (root.AOS = root.AOS || {});
   const D = AOS.Data;
   const HALF_W = 32, HALF_H = 16;
-  const YOU = D.PLAYER_YOU;
 
   function toScreen(x, y) {
     return { x: (x - y) * HALF_W, y: (x + y) * HALF_H };
@@ -84,7 +83,7 @@
         const n = w.nodes.get(id);
         if (n) n.amount = amount;
       }
-      for (const b of snap.buildings) if (b.owner !== YOU) w.ghosts.set(b.id, b);
+      for (const b of snap.buildings) if (!AOS.Player.isMe(b.owner)) w.ghosts.set(b.id, b);
       for (const [id, g] of w.ghosts) {
         if (w.buildings.has(id)) continue;
         if (this.footprintVisible(g)) w.ghosts.delete(id);
@@ -107,7 +106,7 @@
           this.effects.push({ kind: 'shot', projectile: e.kind, from: [e.fromX, e.fromY], to: [e.toX, e.toY], start: now, duration: 450 });
         }
       } else if (e.type === 'died') {
-        if (e.owner === YOU || this.isVisibleWorld(e.x, e.y)) {
+        if (AOS.Player.isMe(e.owner) || this.isVisibleWorld(e.x, e.y)) {
           this.effects.push({ kind: 'corpse', unit: e.unit, owner: e.owner, x: e.x, y: e.y, start: now, duration: 6000 });
         }
       }
@@ -342,7 +341,7 @@
       const ctx = this.ctx;
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       ctx.fillRect(cx - width / 2 - 1, y - 1, width + 2, 5);
-      ctx.fillStyle = owner === YOU ? (frac > 0.5 ? '#3fd14a' : frac > 0.25 ? '#e3c13a' : '#e04030') : '#e04030';
+      ctx.fillStyle = AOS.Player.isAlly(owner) ? (frac > 0.5 ? '#3fd14a' : frac > 0.25 ? '#e3c13a' : '#e04030') : '#e04030';
       ctx.fillRect(cx - width / 2, y, Math.max(0, width * frac), 3);
     }
 
@@ -471,7 +470,7 @@
         for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) tile(x, y, D.PLAYER_COLORS[b.owner]);
       }
       for (const u of w.units.values()) {
-        ctx.fillStyle = u.owner === YOU ? '#8fc2ff' : '#ff6a5a';
+        ctx.fillStyle = AOS.Player.isMe(u.owner) ? '#8fc2ff' : AOS.Player.isAlly(u.owner) ? '#8fe08f' : AOS.Player.spectator ? D.PLAYER_COLORS[u.owner] : '#ff6a5a';
         ctx.fillRect((u.x - u.y + n - 1) * sx, (u.x + u.y) * sy, 3, 3);
       }
       // Camera frame.

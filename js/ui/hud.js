@@ -51,6 +51,11 @@
       'ALTER EVENT busy ENABLE;',
       'DROP EVENT busy;',
     ],
+    'cheat.allies': [
+      'SELECT id, name, team, is_you FROM players;',
+      "INSERT INTO tributes (to_player, resource, amount) VALUES (2, 'wood', 100);",
+      'SELECT * FROM tributes;',
+    ],
   };
 
   function esc(s) {
@@ -128,6 +133,7 @@
     if (s.killed) parts.push(t('feedback.killed', { n: s.killed }));
     if (s.demolished) parts.push(t('feedback.demolished', { n: s.demolished }));
     if (s.rally) parts.push(t('feedback.rally', { n: s.rally }));
+    for (const tr of s.tributes || []) parts.push(t('feedback.tribute', { amount: tr.amount, resource: t('res.' + tr.resource), player: AOS.Player.name(tr.to) || tr.to }));
     return parts;
   }
 
@@ -180,8 +186,9 @@
     showResult(result, sql, helpers, canPin) {
       const box = this.els.result;
       let html = '';
-      // Training inserts are swallowed by a trigger (0 rows); the summary below reports them instead.
-      const trains = result.ok && result.summary && Object.keys(result.summary.trained).length;
+      // Training and tribute inserts are swallowed by a trigger (0 rows); the summary below reports them instead.
+      const sum = result.ok && result.summary;
+      const trains = sum && (Object.keys(sum.trained).length || (sum.tributes && sum.tributes.length));
       for (const r of result.results || []) {
         if (trains && r.kind === 'write' && r.verb === 'INSERT' && r.changes === 0) continue;
         html += this.resultBlock(r);
@@ -255,15 +262,15 @@
         case 'underAttack':
           return { text: t('event.underAttack', { x: Math.floor(e.x), y: Math.floor(e.y) }), cls: 'bad', toast: true };
         case 'trained':
-          return e.owner === D.PLAYER_YOU ? { text: t('event.trained', { unit: t('unit.' + e.unit), id: e.id }), cls: 'good' } : null;
+          return AOS.Player.isMe(e.owner) ? { text: t('event.trained', { unit: t('unit.' + e.unit), id: e.id }), cls: 'good' } : null;
         case 'built':
-          return e.owner === D.PLAYER_YOU ? { text: t('event.built', { building: t('building.' + e.building), id: e.id }), cls: 'good', toast: true } : null;
+          return AOS.Player.isMe(e.owner) ? { text: t('event.built', { building: t('building.' + e.building), id: e.id }), cls: 'good', toast: true } : null;
         case 'noResource':
-          return e.owner === D.PLAYER_YOU ? { text: t('event.noResource', { id: e.id, resource: t('res.' + e.resource) }), cls: 'warn', toast: true } : null;
+          return AOS.Player.isMe(e.owner) ? { text: t('event.noResource', { id: e.id, resource: t('res.' + e.resource) }), cls: 'warn', toast: true } : null;
         case 'noDropoff':
-          return e.owner === D.PLAYER_YOU ? { text: t('event.noDropoff', { id: e.id }), cls: 'warn', toast: true } : null;
+          return AOS.Player.isMe(e.owner) ? { text: t('event.noDropoff', { id: e.id }), cls: 'warn', toast: true } : null;
         case 'stuck':
-          return e.owner === D.PLAYER_YOU ? { text: t('event.stuck', { id: e.id }), cls: 'warn' } : null;
+          return AOS.Player.isMe(e.owner) ? { text: t('event.stuck', { id: e.id }), cls: 'warn' } : null;
         case 'wave':
           return { text: t('event.wave'), cls: 'bad', toast: true };
         case 'waveIncoming':
@@ -278,8 +285,12 @@
           return { text: t('event.eventsResumed'), cls: 'good', toast: true };
         case 'objectiveDone':
           return { text: t('event.objectiveDone', { text: objectiveText(e.objective) }), cls: 'good', toast: true };
+        case 'tributeSent':
+          return { text: t('event.tributeSent', { amount: e.amount, resource: t('res.' + e.resource), player: AOS.Player.name(e.to) || e.to }), cls: 'good' };
+        case 'tributeReceived':
+          return { text: t('event.tributeReceived', { amount: e.amount, resource: t('res.' + e.resource), player: AOS.Player.name(e.from) || e.from }), cls: 'good', toast: true };
         case 'destroyed':
-          return e.owner === D.PLAYER_YOU
+          return AOS.Player.isMe(e.owner)
             ? { text: t('event.destroyedOwn', { building: t('building.' + e.building), id: e.id }), cls: 'bad', toast: true }
             : { text: t('event.destroyedEnemy', { building: t('building.' + e.building) }), cls: 'good', toast: true };
       }
@@ -405,8 +416,38 @@
         : `<div class="res-err">${esc(describeError(result.error).text)}</div>`;
     },
 
+    // End of a LAN game: one column per player, the winners marked.
+    compareTable(stats, time, winners) {
+      const minutes = Math.max(time / 60, 1 / 60);
+      const players = AOS.Player.all();
+      const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+      const name = (p) => p.name || t('lan.slot.ai', { difficulty: t('difficulty.' + p.difficulty) });
+      const rows = [
+        ['end.commands', (s) => s.commands || 0],
+        ['end.failed', (s) => s.failed || 0],
+        ['end.eventRuns', (s) => s.eventRuns || 0],
+        ['end.tpm', (s) => (((s.commands || 0) + (s.eventRuns || 0)) / minutes).toFixed(1)],
+        ...D.RESOURCES.map((r) => [t('end.gatheredOne', { resource: t('res.' + r) }), (s) => Math.floor(s.gathered[r])]),
+        ['end.trainedTotal', (s) => sum(s.trained)],
+        ['end.builtTotal', (s) => sum(s.built)],
+        ['end.kills', (s) => s.kills],
+        ['end.losses', (s) => s.losses],
+        ['end.tributeSent', (s) => s.tributeSent || 0],
+        ['end.tributeReceived', (s) => s.tributeReceived || 0],
+      ];
+      const head = players.map((p) => {
+        const won = (winners || []).includes(p.id) ? ' 👑' : '';
+        return `<th class="${AOS.Player.isMe(p.id) ? 'me' : ''}"><span class="lan-color" style="background:${p.color}"></span> ${esc(name(p))}${won}</th>`;
+      }).join('');
+      const body = rows.map(([label, get]) => {
+        const text = label.startsWith('end.') ? t(label) : label;
+        return `<tr><th>${esc(text)}</th>${players.map((p) => `<td>${esc(get(stats[p.id] || { gathered: {} }))}</td>`).join('')}</tr>`;
+      }).join('');
+      return `<p>${esc(t('end.time'))}: ${esc(formatTime(time))}</p><table class="stats compare"><tr><th></th>${head}</tr>${body}</table>`;
+    },
+
     endScreen(result, stats, time, missionId, defender) {
-      const s = stats[D.PLAYER_YOU];
+      const s = stats[AOS.Player.me] || {};
       const minutes = Math.max(time / 60, 1 / 60);
       const typed = s.commands || 0;
       const events = s.eventRuns || 0;

@@ -1,4 +1,5 @@
-// Seeded random map generator. The map is point-symmetric around its center so both players start with equal chances.
+// Seeded random map generator. With 2 players the map is point-symmetric around its center so both start with equal chances;
+// with more players the starts form a ring and every base gets the same resources at the same angles relative to the center.
 (function (root) {
   const AOS = (root.AOS = root.AOS || {});
   const T = { grass: 0, dirt: 1, sand: 2, water: 3 };
@@ -30,8 +31,9 @@
     };
   }
 
-  function generate(seed, size) {
+  function generate(seed, size, playerCount) {
     const rand = rng(seed);
+    const ring = (playerCount || 2) > 2;
     const n = size;
     const terrain = new Uint8Array(n * n);
     const nodeAt = new Array(n * n).fill(null);
@@ -43,10 +45,7 @@
     const forestNoise = valueNoise(n, 7, rand);
     const dirtNoise = valueNoise(n, 5, rand);
 
-    const starts = rand() < 0.5
-      ? [{ x: Math.round(n * 0.24), y: Math.round(n * 0.76) }, null]
-      : [{ x: Math.round(n * 0.22), y: Math.round(n * 0.22) }, null];
-    starts[1] = { x: n - 1 - starts[0].x - 2, y: n - 1 - starts[0].y - 2 };
+    const starts = ring ? ringStarts(n, playerCount, rand) : pairStarts(n, rand);
 
     // Terrain for the half x + y <= n - 1; the other half is mirrored afterwards.
     const forest = new Uint8Array(n * n);
@@ -98,14 +97,14 @@
       }
     }
 
-    ensureConnected(n, terrain, forest, starts[0], starts[1]);
+    for (let i = 1; i < starts.length; i++) ensureConnected(n, terrain, forest, starts[0], starts[i]);
 
     const free = (x, y) => inside(x, y) && terrain[idx(x, y)] !== T.water && !forest[idx(x, y)] && !nodeAt[idx(x, y)];
     const nodes = [];
     function addNode(type, x, y) {
       if (!free(x, y)) return false;
       const variant = Math.floor(rand() * 16);
-      for (const [px, py] of [[x, y], mirror(x, y)]) {
+      for (const [px, py] of ring ? [[x, y]] : [[x, y], mirror(x, y)]) {
         if (!free(px, py)) continue;
         nodeAt[idx(px, py)] = type;
         nodes.push({ type, x: px, y: py, variant });
@@ -113,10 +112,12 @@
       return true;
     }
 
-    // Starting resources for player 1, mirrored for player 2.
-    const s = starts[0];
-    const tcCenter = { x: s.x + 1, y: s.y + 1 };
-    const angle0 = rand() * Math.PI * 2;
+    // Starting resources: placed once for player 1 and mirrored, or (ring) placed for every base at the same relative angles.
+    const bases = (ring ? starts : [starts[0]]).map((st) => ({ x: st.x + 1, y: st.y + 1 }));
+    const offset = rand() * Math.PI * 2;
+    const center = (n - 1) / 2;
+    for (const tcCenter of bases) {
+    const angle0 = ring ? Math.atan2(tcCenter.y - center, tcCenter.x - center) + offset : offset;
     function clusterAt(type, dist, angle, count) {
       const ax = Math.round(tcCenter.x + Math.cos(angle) * dist);
       const ay = Math.round(tcCenter.y + Math.sin(angle) * dist);
@@ -142,15 +143,17 @@
         if (!inside(x, y) || terrain[idx(x, y)] === T.water || (x - fx) ** 2 + (y - fy) ** 2 > 10) continue;
         if ((x - tcCenter.x) ** 2 + (y - tcCenter.y) ** 2 < 36) continue;
         forest[idx(x, y)] = 1;
+        if (ring) continue;
         const [mx, my] = mirror(x, y);
         if (terrain[idx(mx, my)] !== T.water) forest[idx(mx, my)] = 1;
       }
+    }
     }
     // Scattered extra resources across the map.
     const extras = Math.round((n * n) / 700);
     for (let i = 0; i < extras; i++) {
       const x = Math.floor(rand() * n), y = Math.floor(rand() * n);
-      if ((x - tcCenter.x) ** 2 + (y - tcCenter.y) ** 2 < 144) continue;
+      if (bases.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < 144)) continue;
       const roll = rand();
       const type = roll < 0.4 ? 'gold_mine' : roll < 0.7 ? 'stone_mine' : 'berries';
       for (let k = 0; k < 3 + Math.floor(rand() * 3); k++) addNode(type, x + (k % 2), y + Math.floor(k / 2));
@@ -167,7 +170,24 @@
     return { size: n, terrain, nodes, starts };
   }
 
-  // Carves a land path between the two starts when water or forest separates them.
+  function pairStarts(n, rand) {
+    const first = rand() < 0.5 ? { x: Math.round(n * 0.24), y: Math.round(n * 0.76) } : { x: Math.round(n * 0.22), y: Math.round(n * 0.22) };
+    return [first, { x: n - 1 - first.x - 2, y: n - 1 - first.y - 2 }];
+  }
+
+  // Top-left corners of the 3x3 town centers, evenly spaced on a ring around the map center.
+  function ringStarts(n, count, rand) {
+    const a0 = rand() * Math.PI * 2;
+    const r = n * 0.36;
+    const c = (n - 1) / 2;
+    const clamp = (v) => Math.max(3, Math.min(n - 6, v));
+    return Array.from({ length: count }, (_, i) => {
+      const a = a0 + (i * Math.PI * 2) / count;
+      return { x: clamp(Math.round(c + Math.cos(a) * r) - 1), y: clamp(Math.round(c + Math.sin(a) * r) - 1) };
+    });
+  }
+
+  // Carves a land path between two starts when water or forest separates them.
   function ensureConnected(n, terrain, forest, a, b) {
     const passable = (i) => terrain[i] !== T.water && !forest[i];
     const seen = new Uint8Array(n * n);
