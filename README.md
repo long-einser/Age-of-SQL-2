@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.png" alt="Age of SQL II icon" width="160"></p>
+<p align="center"><img src="cover.jpg" alt="Age of SQL II cover" width="420"></p>
 
 <h1 align="center">Age of SQL II</h1>
 
