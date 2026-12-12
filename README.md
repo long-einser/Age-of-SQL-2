@@ -19,6 +19,9 @@ A real-time strategy game in the browser, controlled entirely with SQL. You scou
 Double-click `start.cmd` (needs Node.js), or run `node server.js` and open http://localhost:8642.
 A local server is required because browsers block Web Workers and WebAssembly on `file://`.
 
+Before publishing a release, raise the `?v=` number on all styles and scripts in `index.html`
+(the worker inherits it), so browsers do not mix cached old files with new ones.
+
 ## LAN game
 
 The LAN game needs the local server; on GitHub Pages the game is single player only.

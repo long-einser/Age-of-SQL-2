@@ -4,6 +4,8 @@
   const D = AOS.Data;
   const t = (k, p) => AOS.I18n.t(k, p);
   const $ = (id) => document.getElementById(id);
+  // The ?v= of this script tag in index.html; handed on to the worker so a new release never mixes with cached files.
+  const ASSET_VERSION = new URL(document.currentScript.src).search;
   const QUERY_TIMEOUT_S = 3;
   const SPEED_MIN = 0.1;
   const SPEED_MAX = 10;
@@ -293,7 +295,7 @@
   }
 
   function spawnWorker(firstMessage) {
-    const w = new Worker('js/worker/worker.js');
+    const w = new Worker('js/worker/worker.js' + ASSET_VERSION);
     game.worker = w;
     w.onmessage = (e) => onWorkerMessage(w, e.data);
     w.onerror = (e) => AOS.Hud.log('Worker: ' + e.message, 'bad', game && game.snap ? game.snap.time : 0);

@@ -1,6 +1,6 @@
 // Web Worker: owns the simulation and the SQLite database so a slow query never freezes the screen.
 // The UI thread watches every command and restarts this worker from the last backup if a query hangs.
-importScripts(
+importScripts(...[
   '../../vendor/sql-wasm.js',
   '../shared/data.js',
   '../shared/campaign.js',
@@ -13,7 +13,7 @@ importScripts(
   'ai.js',
   'db.js',
   'session.js',
-);
+].map((file) => file + self.location.search));
 
 const { Data: D, Engine: E, Campaign, I18n } = self.AOS;
 const { Session } = self.AOS.Session;
