@@ -7,10 +7,17 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <audio id="menu-music" src="assets/menu/menu-theme.mp3" loop preload="auto"></audio>
+
+  <!-- Start screen: the real game plays in the background; the first click also unlocks the music -->
+  <section id="intro-screen" class="screen">
+    <canvas id="intro-battle"></canvas>
+    <button id="intro-play"><img src="play-now.png" alt="Play"></button>
+  </section>
+
   <!-- Menus -->
-  <section id="menu-screen" class="screen">
+  <section id="menu-screen" class="screen" hidden>
     <div id="menu-bg"></div>
-    <audio id="menu-music" src="assets/menu/menu-theme.mp3" loop preload="auto"></audio>
     <div class="menu-cathedral">
     <div class="menu-gable"><div class="menu-rose"></div></div>
     <div class="menu-body">
@@ -232,6 +239,12 @@
   <script src="js/ui/hud.js"></script>
   <script src="js/ui/tablehelper.js"></script>
   <script src="js/ui/lan.js"></script>
+  <script src="js/worker/mapgen.js"></script>
+  <script src="js/worker/defender.js"></script>
+  <script src="js/worker/engine.js"></script>
+  <script src="js/worker/ai.js"></script>
+  <script src="js/worker/session.js"></script>
+  <script src="js/ui/intro.js"></script>
   <script src="js/ui/main.js"></script>
 </body>
 </html>

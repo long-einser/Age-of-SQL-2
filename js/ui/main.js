@@ -203,6 +203,23 @@
     });
   }
 
+  // ---------- start screen ----------
+
+  function showIntro() {
+    AOS.Intro.start($('intro-battle'));
+    const enter = (e) => {
+      if (e.type === 'keydown' && !['Enter', ' '].includes(e.key)) return;
+      window.removeEventListener('keydown', enter);
+      $('intro-screen').removeEventListener('click', enter);
+      AOS.Intro.stop();
+      $('intro-screen').hidden = true;
+      $('menu-screen').hidden = false;
+      menuMusic(true);
+    };
+    $('intro-screen').addEventListener('click', enter);
+    window.addEventListener('keydown', enter);
+  }
+
   // ---------- game session ----------
 
   let game = null;
@@ -1075,7 +1092,7 @@
   bindMap();
   bindLiveViews();
   applyI18n();
-  menuMusic(true);
+  showIntro();
   AOS.Lan.init({
     game: lanGame,
     fillSelect,
