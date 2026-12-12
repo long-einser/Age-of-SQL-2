@@ -18,7 +18,7 @@
   ];
 
   const settings = Object.assign(
-    { lang: /^de\b/i.test(navigator.language || '') ? 'de' : 'en', helpers: true, speed: 1, mode: 'standard', difficulty: 'normal', mapSize: 'medium', seed: randomSeed(), playerName: '' },
+    { lang: /^de\b/i.test(navigator.language || '') ? 'de' : 'en', helpers: true, music: true, volume: 60, speed: 1, mode: 'standard', difficulty: 'normal', mapSize: 'medium', seed: randomSeed(), playerName: '' },
     JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
   );
   const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -57,6 +57,9 @@
     $('opt-speed').value = settings.speed;
     for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
     $('opt-helpers').checked = settings.helpers;
+    $('opt-music').checked = settings.music;
+    $('opt-volume').value = settings.volume;
+    $('opt-volume-value').textContent = settings.volume + ' %';
     $('opt-def-name').value = settings.playerName;
     renderHighscores();
     AOS.Lan.render();
@@ -153,6 +156,13 @@
     bindSetting('opt-def-name', 'playerName');
     bindSetting('opt-lang', 'lang', applyI18n);
     bindSetting('opt-helpers', 'helpers');
+    bindSetting('opt-music', 'music', () => menuMusic(!$('menu-screen').hidden));
+    $('opt-volume').addEventListener('input', (e) => {
+      settings.volume = Number(e.target.value);
+      $('opt-volume-value').textContent = settings.volume + ' %';
+      $('menu-music').volume = settings.volume / 100;
+    });
+    $('opt-volume').addEventListener('change', saveSettings);
     $('opt-speed').addEventListener('change', (e) => {
       settings.speed = parseSpeed(e.target.value, settings.speed);
       e.target.value = settings.speed;
@@ -164,6 +174,33 @@
     $('start-defender').addEventListener('click', () =>
       startGame({ gameType: 'defender', seed: settings.seed, mapSize: settings.mapSize, difficulty: settings.difficulty, mode: settings.mode }),
     );
+  }
+
+  // ---------- menu music: only while the menus are open ----------
+
+  let musicWaiting = false;
+
+  // Browsers block sound until the first click or key press; then the music starts if the menu is still open.
+  function menuMusic(on) {
+    const audio = $('menu-music');
+    audio.volume = settings.volume / 100;
+    if (!on || !settings.music) {
+      audio.pause();
+      audio.currentTime = 0;
+      return;
+    }
+    audio.play().catch(() => {
+      if (musicWaiting) return;
+      musicWaiting = true;
+      const retry = () => {
+        musicWaiting = false;
+        window.removeEventListener('pointerdown', retry);
+        window.removeEventListener('keydown', retry);
+        if (!$('menu-screen').hidden) menuMusic(true);
+      };
+      window.addEventListener('pointerdown', retry);
+      window.addEventListener('keydown', retry);
+    });
   }
 
   // ---------- game session ----------
@@ -219,6 +256,7 @@
     editor.hiddenWords = new Set(opts.mode === 'standard' && !(mission && mission.allowTownHall) ? ['town_hall'] : []);
     $('menu-screen').hidden = true;
     $('game-screen').hidden = false;
+    menuMusic(false);
     $('game-title').textContent = gameTitle(opts);
     $('out-result').textContent = t('hud.loading');
     $('out-log').innerHTML = '';
@@ -592,7 +630,7 @@
     if (lan) AOS.Lan.leave();
     $('game-screen').hidden = true;
     $('menu-screen').hidden = false;
-    AOS.MenuBackground.draw($('menu-bg'));
+    menuMusic(true);
     applyI18n();
     showPage('main');
   }
@@ -689,7 +727,7 @@
     stopGame();
     $('game-screen').hidden = true;
     $('menu-screen').hidden = false;
-    AOS.MenuBackground.draw($('menu-bg'));
+    menuMusic(true);
     applyI18n();
     showPage('lan');
   }
@@ -992,10 +1030,7 @@
       }
     });
     window.addEventListener('keyup', (e) => keys.delete(e.key));
-    window.addEventListener('resize', () => {
-      renderer.resize();
-      if (!$('menu-screen').hidden) AOS.MenuBackground.draw($('menu-bg'));
-    });
+    window.addEventListener('resize', () => renderer.resize());
   }
 
   function scrollCamera(dt) {
@@ -1040,7 +1075,7 @@
   bindMap();
   bindLiveViews();
   applyI18n();
-  AOS.MenuBackground.draw($('menu-bg'));
+  menuMusic(true);
   AOS.Lan.init({
     game: lanGame,
     fillSelect,

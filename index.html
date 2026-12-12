@@ -9,7 +9,8 @@
 <body>
   <!-- Menus -->
   <section id="menu-screen" class="screen">
-    <canvas id="menu-bg"></canvas>
+    <div id="menu-bg"></div>
+    <audio id="menu-music" src="assets/menu/menu-theme.mp3" loop preload="auto"></audio>
     <div class="menu-cathedral">
     <div class="menu-gable"><div class="menu-rose"></div></div>
     <div class="menu-body">
@@ -124,6 +125,8 @@
           <label><span data-i18n="menu.speed"></span><span class="row"><input id="opt-speed" type="number" min="0.1" max="10" step="0.1"> x</span></label>
           <label class="check"><input type="checkbox" id="opt-helpers"><span data-i18n="menu.helpers"></span></label>
         </div>
+          <label class="check"><input type="checkbox" id="opt-music"><span data-i18n="menu.music"></span></label>
+          <label><span data-i18n="menu.volume"></span><span class="row"><input id="opt-volume" type="range" min="0" max="100" step="1"><b id="opt-volume-value"></b></span></label>
         <button class="btn" data-go="main" data-i18n="menu.back"></button>
       </div>
 
@@ -225,7 +228,6 @@
   <script src="js/ui/player.js"></script>
   <script src="js/ui/sprites.js"></script>
   <script src="js/ui/renderer.js"></script>
-  <script src="js/ui/menubg.js"></script>
   <script src="js/ui/editor.js"></script>
   <script src="js/ui/hud.js"></script>
   <script src="js/ui/tablehelper.js"></script>

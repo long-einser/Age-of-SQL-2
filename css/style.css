@@ -80,7 +80,7 @@ html, body { margin: 0; height: 100%; background: #0b0a08; color: var(--parchmen
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at 50% 25%, rgba(70,90,60,0.5), transparent 60%), linear-gradient(#1a1714, #0d0c0a);
 }
-#menu-bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.35; filter: saturate(0.6) brightness(0.8); }
+#menu-bg { position: absolute; inset: 0; background: url('../assets/menu/menu-bg.jpg') center / cover no-repeat; }
 #menu-screen::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.85)); pointer-events: none; }
 .menu-cathedral { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; max-height: 98vh; }
 .menu-gable {
@@ -453,3 +453,5 @@ table.highscores tr.mine td { color: #ffe7a6; font-weight: bold; }
 .stats.compare tr > th:first-child { text-align: left; }
 .stats.compare th.me { color: var(--gold-light); }
 .modal-box:has(.stats.compare) { width: auto; max-width: 95vw; }
+#opt-volume { width: 140px; accent-color: var(--gold); }
+#opt-volume-value { display: inline-block; min-width: 44px; text-align: right; color: var(--gold-light); font-weight: normal; }
