@@ -4,7 +4,7 @@
 
 A real-time strategy game in the browser, controlled entirely with SQL. You scout with `SELECT`, give orders with `UPDATE`, build and train with `INSERT` and demolish with `DELETE`. The game world is a real SQLite database.
 
-<p align="center"><a href="https://long-einser.github.io/Age-of-SQL-2/"><img src="play.png" alt="Play now" width="340"></a></p>
+<p align="center"><a href="https://long-einser.github.io/Age-of-SQL-2/"><img src="play-now.png" alt="Play now" width="340"></a></p>
 
 - Skirmish against an AI, a campaign with 4 missions, and Defender: hold out against endless waves for a highscore
 - Four modes from Standard (pause, helpers, clickable tables that write the SQL for you) to Nightmare
