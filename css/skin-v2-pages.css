@@ -1,0 +1,160 @@
+/* V2 look for the menu sub-pages and the in-game screen (load after skin-v2.css). */
+
+/* ---------- menu sub-pages: stone plaques like the main menu, parchment for tables ---------- */
+#menu-screen .menu-page .btn {
+  display: inline-block; position: static; margin: 4px auto; clip-path: none; box-shadow: none; cursor: pointer;
+  min-width: 190px; height: 38px; padding: 0 0 3px;
+  font-family: var(--serif); font-size: 16px; color: var(--gold-light); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000;
+  background: none; border-style: solid; border-width: 10px 22px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
+}
+#menu-screen .menu-page .btn:hover:not(:disabled) { color: #fff; border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png') 26 44 26 44 fill stretch; }
+#menu-screen .menu-page .btn:active:not(:disabled) { transform: translateY(1px); }
+#menu-screen .menu-page .btn.small { min-width: 0; height: 34px; margin: 0; border-width: 7px 16px; font-size: 14px; }
+#menu-screen .menu-page .btn.big.gold {
+  display: block; width: 330px; max-width: 100%; height: 50px; margin: 8px auto 2px; border-width: 13px 26px; font-size: 19px; color: #fff8e0;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch;
+}
+#menu-screen .menu-page .btn.big.gold:hover:not(:disabled) { filter: brightness(1.15); border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch; }
+
+#menu-screen .form label { margin: 6px 0; font-size: 15px; color: var(--parchment); }
+#menu-screen .form select, #menu-screen .form input[type=number], #menu-screen .form input[type=text] {
+  height: 34px; font-family: var(--serif); font-size: 14px; color: var(--gold-light);
+}
+#menu-screen .desc { font-size: 13px; color: #d8c493; }
+
+#menu-screen #highscore-title { font-family: 'Anglican Text', var(--serif); font-size: 24px; margin: 8px 0 2px; text-shadow: 0 1px 2px #000; }
+#menu-screen #highscores, #menu-screen .lan-slots {
+  align-self: stretch; margin: 0 4px 6px; padding: 4px 8px;
+  border-style: solid; border-width: 10px;
+  border-image: url('../assets/ui/sprites/panels-ornaments/panel-parchment-1.png') 24 24 24 24 fill stretch;
+}
+#menu-screen table.highscores { margin: 0; color: var(--ink); }
+#menu-screen table.highscores th { color: var(--blood); border-bottom-color: rgba(80,50,20,0.45); }
+#menu-screen table.highscores td { border-bottom-color: rgba(80,50,20,0.18); }
+#menu-screen table.highscores tr.mine td { color: #6b3a08; }
+
+#menu-screen #mission-list li { margin: 4px 0; }
+#menu-screen #mission-list .btn { width: 330px; max-width: 100%; height: 46px; margin: 0; }
+#menu-screen #mission-list li.locked .btn { filter: grayscale(0.7) brightness(0.7); opacity: 1; }
+#menu-screen #mission-list em { font-size: 12px; color: #d8c493; text-shadow: 0 1px 2px #000; }
+
+/* ---------- in-game: the menu hall around the map ---------- */
+#game-screen {
+  --gold-light: #f1d488; --ink: #2b2620; --serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+  --beam: 20px; --plinth: 30px; --pillar: 54px; --side: 310px;
+  --frame: 0.42; /* window-wood-frame scale for the side and bottom windows */
+  grid-template-rows: calc(44px + var(--beam)) 1fr 236px; grid-template-columns: minmax(0, 1fr); background: #0b0a08; font-family: var(--serif);
+}
+
+/* Top bar: dark wood between two beams of the menu hall, one along the screen edge and one hanging under the bar. */
+#topbar {
+  gap: 6px; border: 0; box-shadow: none; z-index: 4; padding-top: var(--beam);
+  background: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.6)), url('../assets/ui/sprites/windows-widgets/window-wood-centre-tile.png') left top / 242px auto repeat;
+}
+#topbar::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--beam); pointer-events: none;
+  background: url('../assets/ui/sprites/goods-borders/border-arcade-small-tile.png') left top / auto 100% repeat-x;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,0.85));
+}
+#topbar::after {
+  left: 0; right: 0; bottom: calc(var(--beam) * -1); height: var(--beam);
+  background: url('../assets/ui/sprites/goods-borders/border-arcade-small-tile.png') left top / auto 100% repeat-x;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,0.85));
+}
+#topbar .btn.small {
+  height: 30px; padding: 0 0 2px; font-family: var(--serif); font-size: 13px; color: var(--gold-light); text-shadow: 0 1px 2px #000;
+  border-width: 7px 10px; border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
+}
+#topbar .btn.small:hover:not(:disabled) { color: #fff; border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png') 26 44 26 44 fill stretch; }
+#topbar .btn.small.on:not(:hover) { border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch; }
+#topbar .btn.blood, #topbar .btn.blood:hover { background: none; filter: none; }
+#topbar .stat { font-family: var(--serif); }
+
+/* Game title on a parchment scroll (226x56, drawn at 50 px height). Its edge cracks sit at x 54 and 142-182, so the
+   stretched middle is only the clean x 60-138 and the title stays inside it; the extra 25 px left padding centres
+   the title on the whole band (x 28-198). */
+#topbar .title-plate {
+  height: 50px; padding: 0 6px 11px 31px; border: 0 solid transparent; border-width: 0 79px 0 54px; clip-path: none; box-shadow: none;
+  align-self: flex-start; margin-top: -2px; display: flex; align-items: center; background: none;
+  border-image: url('../assets/ui/sprites/panels-ornaments/scroll-banner-1.png') 0 88 0 60 fill stretch;
+  font-family: 'Anglican Text', var(--serif); font-size: 21px; line-height: 1; letter-spacing: 0.5px;
+  color: #000; text-shadow: none;
+}
+
+/* Pillars: half ones at both screen edges, standing on the ledge. */
+#middle { background: #0b0a08; }
+#middle::after {
+  content: ''; position: absolute; z-index: 3; pointer-events: none; left: 0; right: 0; top: var(--beam); bottom: var(--plinth);
+  filter: drop-shadow(0 0 6px rgba(0,0,0,0.9));
+  --cap: url('../assets/ui/sprites/windows-widgets/pillar-capital.png');
+  --shaft: url('../assets/ui/sprites/windows-widgets/pillar-shaft-tile.png');
+  --base: url('../assets/ui/sprites/windows-widgets/pillar-base.png');
+  background:
+    var(--cap) left -27px top 0 / 54px 63px no-repeat,
+    var(--base) left -30px bottom 0 / 60px 63px no-repeat,
+    var(--shaft) left -18px top 0 / 36px 165px repeat-y,
+    var(--cap) right -27px top 0 / 54px 63px no-repeat,
+    var(--base) right -30px bottom 0 / 60px 63px no-repeat,
+    var(--shaft) right -18px top 0 / 36px 165px repeat-y;
+}
+
+/* Wood windows (frame of the menu window at a smaller scale) for the side panel and the bottom panel. */
+#side, #bottom, #modal .modal-box {
+  position: relative; box-shadow: none; border: 0; border-image: none;
+  background: url('../assets/ui/sprites/windows-widgets/window-wood-centre-tile.png') left top / calc(336px * 0.72) auto repeat;
+}
+#side::before, #bottom::after, #modal .modal-box::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; display: block;
+  border: solid transparent;
+  border-width: calc(82px * var(--frame, 0.42)) calc(78px * var(--frame, 0.42)) calc(78px * var(--frame, 0.42)) calc(80px * var(--frame, 0.42));
+  border-image: url('../assets/ui/sprites/windows-widgets/window-wood-frame.png') 82 78 78 80 round;
+}
+#side {
+  width: var(--side); margin: var(--beam) calc(var(--pillar) / 2) var(--plinth) 0;
+  padding: calc(82px * var(--frame) + 2px) calc(78px * var(--frame) - 4px) calc(78px * var(--frame) - 4px) calc(80px * var(--frame) - 4px);
+}
+#bottom {
+  padding: 32px 31px 30px 32px; /* frame (0.42 x 82/78/78/80) rounded to whole pixels, so the minimap frame stays sharp */
+}
+/* The ledge of the menu hall runs along the top of the bottom window. */
+#bottom::before {
+  display: block; content: ''; position: absolute; left: 0; right: 0; top: calc(var(--plinth) * -1); height: var(--plinth); z-index: 3; pointer-events: none;
+  background: url('../assets/ui/sprites/goods-borders/border-arcade-thin-tile.png') left top / auto 100% repeat-x;
+  filter: drop-shadow(0 -3px 4px rgba(0,0,0,0.85));
+}
+
+#game-screen .tab { font-family: var(--serif); }
+#game-screen .tabs { padding: 0 2px 6px; }
+
+/* Pause, results and briefings: the menu window with its frame. */
+#modal .modal-box { --frame: 0.6; padding: calc(82px * 0.6 + 14px) calc(78px * 0.6 + 26px) calc(78px * 0.6 + 18px) calc(80px * 0.6 + 26px); outline: none; width: auto; min-width: 560px; max-width: 95vw; }
+#modal .modal-box h2 { font-family: 'Anglican Text', var(--serif); }
+#modal .modal-box .btn {
+  font-family: var(--serif); font-size: 16px; color: var(--gold-light, #f1d488); height: 42px; padding: 0 8px 3px; border-width: 10px 22px; white-space: nowrap;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
+}
+#modal .modal-box .btn.gold { color: #fff8e0; border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch; }
+
+/* Minimap: a frame built at exactly 272x152 (tools/build-minimap-frame.py) lies 1:1 over the 240x120 canvas,
+   so corners and diamonds are never stretched and every edge sits on a whole pixel. */
+#bottom { grid-template-columns: 272px 1fr 1fr; }
+#minimap-wrap {
+  width: 272px; height: 152px; margin: 0; padding: 16px; align-self: center; position: relative;
+  border: 0; border-image: none; background: none;
+}
+#minimap-wrap::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url('../assets/ui/sprites/frames-bars/frame-minimap.png') left top / 272px 152px no-repeat;
+}
+
+/* Tile coordinates under the mouse, above the ledge: clear of the right half pillar when the side panel is hidden,
+   closer to the side panel when it is shown. */
+#coords { bottom: calc(var(--plinth) + 12px); right: calc(var(--pillar) / 2 + 12px); }
+#middle:has(#side:not([hidden])) #coords { right: 20px; }
+
+/* Tile info of the clicked field: clear of the half pillar on the left and of the ledge. */
+#info { left: calc(var(--pillar) / 2 + 12px); bottom: calc(var(--plinth) + 12px); }
+
+/* style.css cuts the corners of #btn-run with an id-level clip-path; the gold plaque needs its full outline. */
+#btn-run { clip-path: none; }
