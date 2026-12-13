@@ -44,6 +44,7 @@
     for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('active', b.dataset.lang === settings.lang);
     if (game && game.worker) game.worker.postMessage({ type: 'language', language: settings.lang });
     for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+    showMenuTitle();
     $('sql').placeholder = t('hud.placeholder');
     if (game) $('game-title').textContent = gameTitle(game.opts);
     const modes = Object.keys(D.MODES).map((m) => [m, t('mode.' + m)]);
@@ -81,8 +82,30 @@
     sel.value = value;
   }
 
+  let menuPage = 'main';
+
   function showPage(name) {
+    menuPage = name;
     for (const p of document.querySelectorAll('.menu-page')) p.hidden = p.id !== 'page-' + name;
+    showMenuTitle();
+  }
+
+  function showMenuTitle() {
+    $('menu-title').textContent = t('menu.' + menuPage);
+    snapMenuOrnaments();
+  }
+
+  // The window frame is scaled by 0.72 (plate width = content + 2 x 70 px padding, the ends sit in the padding), so centred ornaments land on fractional pixels and blur; snap them to whole pixels.
+  function snapMenuOrnaments() {
+    for (const el of document.querySelectorAll('#menu-screen .nameplate, #menu-screen .gargoyle')) {
+      el.style.translate = '';
+      el.style.width = '';
+      const w = el.getBoundingClientRect().width;
+      if (w === 0) continue;
+      if (el.classList.contains('nameplate')) el.style.width = (Math.ceil(w / 2) * 2 - 140) + 'px';
+      const r = el.getBoundingClientRect();
+      el.style.translate = (Math.round(r.left) - r.left) + 'px ' + (Math.round(r.top) - r.top) + 'px';
+    }
   }
 
   function completedMissions() {
@@ -1094,6 +1117,10 @@
   bindMap();
   bindLiveViews();
   applyI18n();
+  // Fires when the hidden menu is shown and on every window resize.
+  new ResizeObserver(snapMenuOrnaments).observe(document.querySelector('#menu-screen .window'));
+  // The title font only starts loading once the plate is shown, so fonts.ready alone can resolve before it.
+  document.fonts.addEventListener('loadingdone', snapMenuOrnaments);
   showIntro();
   AOS.Lan.init({
     game: lanGame,

@@ -1,0 +1,208 @@
+/* Art skin: replaces the drawn CSS frames of style.css with the sprites cut by tools/slice-ui.py.
+   border-image slice numbers are the source pixel insets listed in tools/ui-slices.json. */
+
+/* ---------- buttons ---------- */
+.btn {
+  background: none;
+  border-style: solid;
+  border-width: 7px 12px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-dark.png') 22 40 22 40 fill stretch;
+  box-shadow: none;
+  padding: 2px 8px;
+  clip-path: none;
+}
+.btn:hover:not(:disabled) {
+  background: none;
+  border-image-source: url('../assets/ui/sprites/plaques-icons/plaque-stone.png');
+}
+.btn.small { border-width: 5px 9px; padding: 1px 4px; }
+.btn.gold, #btn-run {
+  color: #fff8e0;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch;
+}
+.btn.gold:hover:not(:disabled), #btn-run:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.15);
+  border-image-source: url('../assets/ui/sprites/plaques-icons/plaque-gold.png');
+}
+/* Red cloth inside an iron frame: the frame is drawn without fill so the gradient stays visible. */
+.btn.blood, .btn.blood:hover:not(:disabled) {
+  background: linear-gradient(180deg, #9b2a1f, #6a160f 55%, #4a0f0a) padding-box;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-dark.png') 22 40 22 40 stretch;
+}
+.btn.blood:hover:not(:disabled) { filter: brightness(1.2); }
+.btn.on { box-shadow: none; border-image-source: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png'); border-image-slice: 26 44 26 44 fill; }
+
+.btn.big {
+  width: 320px; max-width: 100%; margin: 8px auto; padding: 6px 0 4px;
+  border-width: 16px 30px; font-size: 19px; color: var(--gold-light);
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
+}
+.btn.big:hover:not(:disabled) {
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png') 26 44 26 44 fill stretch;
+  color: #fff;
+}
+.btn.big:focus-visible { outline: none; border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch; }
+.btn.big.gold, .btn.big.gold:hover:not(:disabled) {
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch;
+}
+#page-main .btn.big::before, #page-main .btn.big::after { content: none; }
+
+/* ---------- form controls ---------- */
+.form select, .form input[type=number], .form input[type=text], .chat-input .chat-text, #history-filter, #data-table {
+  -webkit-appearance: none; appearance: none;
+  background: none; color: var(--gold-light); box-shadow: none;
+  border-style: solid; border-width: 6px 8px; padding: 2px 4px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plate-dark-riveted.png') 20 30 20 30 fill stretch;
+}
+.form select, #history-filter, #data-table {
+  padding-right: 4px; border-right-width: 28px;
+  border-image: url('../assets/ui/sprites/windows-widgets/dropdown-1.png') 10 40 10 14 fill stretch;
+}
+.form select option, #data-table option, #history-filter option { background: #1d1c1a; color: var(--gold-light); }
+.form label.check input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin: 0; flex: none; cursor: pointer;
+  background: url('../assets/ui/sprites/windows-widgets/checkbox-iron.png') center / contain no-repeat;
+}
+.form label.check input[type=checkbox]:checked { background-image: url('../assets/ui/sprites/windows-widgets/checkbox-iron-checked.png'); }
+
+/* ---------- main menu: stone column with the wood window on the left, battlefield on the right ---------- */
+#menu-screen { justify-content: flex-start; }
+#menu-screen::after { background: linear-gradient(90deg, rgba(0,0,0,0.75), transparent 45%), radial-gradient(ellipse at 65% 50%, transparent 45%, rgba(0,0,0,0.6)); }
+#menu-screen::before {
+  content: ''; position: absolute; z-index: 2; left: 540px; right: 0; top: 0; height: 30px; pointer-events: none;
+  background: url('../assets/ui/sprites/goods-borders/border-arcade-thin.png') left top / auto 100% repeat-x;
+  filter: drop-shadow(0 3px 4px #000);
+}
+.menu-cathedral { position: absolute; left: 0; top: 0; bottom: 0; width: 540px; max-height: none; align-items: stretch; }
+.menu-gable { display: none; }
+.menu-body { flex: 1; filter: drop-shadow(6px 0 10px #000); }
+.menu-pillar { width: 40px; position: relative; }
+.menu-pillar::before {
+  content: ''; position: absolute; left: -6px; right: -6px; top: 0; height: 74px;
+  background: url('../assets/ui/sprites/panels-ornaments/column-capital.png') center top / 100% auto no-repeat;
+}
+.menu-frame {
+  flex: 1; width: auto; padding: 0 10px 64px; overflow: auto; position: relative;
+  background: none; box-shadow: none;
+  border-style: solid; border-width: 56px 46px 52px;
+  border-image: url('../assets/ui/sprites/windows-widgets/window-wood-gargoyle.png') 78 72 72 72 fill stretch;
+}
+.menu-body::after {
+  content: ''; position: absolute; left: 50%; bottom: 8px; width: 72px; height: 76px; margin-left: -36px; pointer-events: none;
+  background: url('../assets/ui/sprites/panels-ornaments/compass.png') center / contain no-repeat;
+  filter: drop-shadow(0 2px 3px #000);
+}
+.menu-frame .form { width: auto; }
+.form select, .form input[type=number], .form input[type=text] { min-width: 180px; }
+
+/* Logo lettering on the gargoyle shield; the shield face spans about 32 % - 91 % of the emblem height. */
+.logo {
+  width: 290px; height: 294px; margin: 0 auto 4px; padding-top: 98px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center;
+  background: url('../assets/ui/sprites/emblem-gargoyle.png') center top / contain no-repeat;
+  color: #2b2620; text-shadow: 0 1px 0 rgba(255,240,200,0.7), 0 -1px 0 rgba(0,0,0,0.35);
+  filter: drop-shadow(0 6px 8px rgba(0,0,0,0.8));
+}
+.logo-big { font-family: var(--serif); font-weight: bold; font-size: 38px; letter-spacing: 3px; }
+.logo-sql { color: var(--blood); }
+.logo-of { font-size: 16px; font-style: italic; gap: 8px; margin: 0; }
+.logo-of::before, .logo-of::after { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, #2b2620); box-shadow: none; }
+.logo-two { width: 64px; height: 50px; margin: 2px auto 0; filter: none; }
+.subtitle { margin: 0 0 12px; }
+
+/* Language banners hang from the top edge, just right of the column. */
+.menu-banner { top: 0; height: 170px; width: 56px; }
+.menu-banner.active { transform: translateY(8px); }
+.menu-banner.l { left: calc(100% + 28px); }
+.menu-banner.r { right: auto; left: calc(100% + 96px); }
+
+/* ---------- in-game: stone wall strip on top, stone panels with iron frames ---------- */
+#topbar {
+  background: #3a3733 url('../assets/ui/sprites/goods-borders/border-stone-wall-2.png') left center / auto 100% repeat-x;
+  box-shadow: inset 0 -2px 0 #000;
+}
+#topbar::after {
+  bottom: -14px; height: 14px; filter: drop-shadow(0 2px 2px #000);
+  background: url('../assets/ui/sprites/goods-borders/border-arcade-small.png') left top / auto 100% repeat-x;
+}
+.res, .clock, .speed-input input, #coords {
+  background: none; box-shadow: none;
+  border-style: solid; border-width: 5px 8px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plate-dark-riveted.png') 20 30 20 30 fill stretch;
+}
+.res { padding: 0 6px 0 2px; }
+.icon { width: 24px; height: 22px; border-radius: 0; box-shadow: none; border: 0; filter: drop-shadow(0 1px 1px #000); }
+/* style.css sets these with the background shorthand, so position, size and repeat are restated at the same specificity. */
+.icon.food, .icon.wood, .icon.gold, .icon.stone, .icon.pop { background-position: center; background-size: contain; background-repeat: no-repeat; }
+.icon.food { background-image: url('../assets/ui/sprites/goods-borders/good-ham.png'); border-radius: 0; }
+.icon.wood { background-image: url('../assets/ui/sprites/goods-borders/good-logs.png'); border: 0; }
+.icon.gold { background-image: url('../assets/ui/sprites/goods-borders/good-gold-coins.png'); border-radius: 0; }
+.icon.stone { background-image: url('../assets/ui/sprites/goods-borders/good-stone-blocks.png'); border-radius: 0; }
+.icon.pop { background-image: url('../assets/ui/sprites/goods-borders/good-house.png'); }
+.title-plate {
+  background: none; box-shadow: none; clip-path: none; padding: 0 10px;
+  border-style: solid; border-width: 7px 18px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch;
+}
+
+#side, #bottom, .modal-box, #hold-banner {
+  border-style: solid; box-shadow: none;
+  border-image: url('../assets/ui/sprites/panels-ornaments/panel-stone-dark.png') 24 24 24 24 stretch;
+}
+#side { border-width: 12px; padding: 4px 0 0; }
+#bottom { border-width: 12px; padding: 6px 4px 2px; }
+#bottom::before { display: none; }
+.modal-box {
+  outline: none; border-width: 45px 48px 40px;
+  border-image: url('../assets/ui/sprites/windows-widgets/window-stone-dark.png') 56 60 50 60 fill stretch;
+  padding: 4px 12px 10px;
+}
+#hold-banner { border-width: 12px; }
+
+.tab {
+  background: none; box-shadow: none; padding: 1px 6px;
+  border-style: solid; border-width: 7px 10px 3px;
+  border-image: url('../assets/ui/sprites/windows-widgets/tab-dark.png') 10 14 6 14 fill stretch;
+}
+.tab:hover { border-image-source: url('../assets/ui/sprites/windows-widgets/tab-stone.png'); }
+.tab.active, .tab.active:hover {
+  color: var(--ink); text-shadow: 0 1px 0 rgba(255,240,200,0.5); box-shadow: none;
+  border-image-source: url('../assets/ui/sprites/windows-widgets/tab-gold.png');
+}
+
+.tab-body, .out-body, #page-reference .cheatsheet, #objectives, #info, .pin, #helper-menu, #editor {
+  background: none; box-shadow: none;
+  border-style: solid; border-width: 10px;
+  border-image: url('../assets/ui/sprites/panels-ornaments/panel-parchment-1.png') 24 24 24 24 fill stretch;
+}
+
+#minimap-wrap::before { display: none; }
+#minimap-wrap {
+  border-style: solid; border-width: 16px;
+  border-image: url('../assets/ui/sprites/frames-bars/frame-square-gold-gem.png') 32 32 32 32 stretch;
+}
+#minimap { box-shadow: none; }
+
+.toast {
+  background: none; box-shadow: none;
+  border-style: solid; border-width: 8px 12px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plate-dark-riveted.png') 20 30 20 30 fill stretch;
+}
+.toast.good { box-shadow: inset 4px 0 0 var(--good); }
+.toast.warn { box-shadow: inset 4px 0 0 var(--warn); }
+.toast.bad { box-shadow: inset 4px 0 0 var(--bad); }
+
+/* ---------- sliders ---------- */
+input[type=range] {
+  -webkit-appearance: none; appearance: none; height: 22px; background: url('../assets/ui/sprites/windows-widgets/slider-track-bronze.png') center / 100% 100% no-repeat;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 28px; cursor: pointer; border: 0;
+  background: url('../assets/ui/sprites/plaques-icons/knob-bronze.png') center / contain no-repeat;
+}
+input[type=range]::-moz-range-track { background: transparent; }
+input[type=range]::-moz-range-thumb {
+  width: 16px; height: 28px; cursor: pointer; border: 0; border-radius: 0;
+  background: url('../assets/ui/sprites/plaques-icons/knob-bronze.png') center / contain no-repeat;
+}

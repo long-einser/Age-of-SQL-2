@@ -4,6 +4,7 @@
 
   const de = {
     'app.subtitle': 'Ein Echtzeit-Strategiespiel, gesteuert mit SQL',
+    'menu.main': 'Hauptmenü',
     'menu.skirmish': 'Gefecht',
     'menu.campaign': 'Kampagne',
     'menu.settings': 'Einstellungen',
@@ -399,6 +400,7 @@
 
   const en = {
     'app.subtitle': 'A real-time strategy game controlled with SQL',
+    'menu.main': 'Main menu',
     'menu.skirmish': 'Skirmish',
     'menu.campaign': 'Campaign',
     'menu.settings': 'Settings',

@@ -1,0 +1,130 @@
+/* Main menu V2 (load after style.css and skin.css): the rules of the UI package's preview/menu-v2.html on the game's menu markup.
+   Beam on top and ledge at the bottom carried by three pillars (outer ones cut in half by the screen edges), wood window with the
+   page title in its nameplate and a crouching gargoyle, battlefield between the middle and right pillar, language banners in the picture. */
+/* Page titles: Anglican Text by Dieter Steffmann, freeware (assets/ui/fonts/anglican-text.txt). */
+@font-face { font-family: 'Anglican Text'; src: url('../assets/ui/fonts/anglican-text.ttf') format('truetype'); font-display: block; }
+
+#menu-screen {
+  --gold-light: #f1d488; --gold: #c9a24a; --ink: #2b2620; --blood: #7c1d14; --parchment: #e9d9b0;
+  --serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+  --beam: 34px;      /* top architrave */
+  --plinth: 30px;    /* bottom ledge */
+  --pillar: 54px;    /* pillar slot width = capital width */
+  display: block; background: #0b0a08; font-family: var(--serif); color: var(--parchment);
+}
+#menu-screen::before, #menu-screen::after { content: none; }
+:where(#menu-screen) * { box-sizing: border-box; }   /* zero specificity, so the nameplate can stay content-box */
+
+/* Architecture: one beam across the top and one ledge across the bottom; three pillars carry the beam. */
+/* The outer pillars are cut in half by the screen edges. */
+.hall { position: fixed; top: 0; bottom: 0; left: calc(var(--pillar) / -2); right: calc(var(--pillar) / -2); display: grid; grid-template-rows: var(--beam) 1fr var(--plinth); }
+.beam, .plinth { position: relative; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.85)); }
+.beam { background: url('../assets/ui/sprites/goods-borders/border-arcade-small-tile.png') left top / auto 100% repeat-x; }
+.plinth { background: url('../assets/ui/sprites/goods-borders/border-arcade-thin-tile.png') left top / auto 100% repeat-x; filter: drop-shadow(0 -3px 4px rgba(0,0,0,0.85)); }
+.hall-row { display: grid; grid-template-columns: var(--pillar) minmax(380px, 470px) var(--pillar) 1fr var(--pillar); min-height: 0; }
+
+.pillar { --s: 1.5; display: flex; flex-direction: column; align-items: center; min-height: 0; position: relative; z-index: 2; filter: drop-shadow(0 0 6px rgba(0,0,0,0.9)); }
+/* Source sizes x 1.5 (capital 36x42, shaft 24 wide, base 40x42): even width differences keep every edge on a whole pixel. */
+.pillar > * { flex: none; background-size: 100% 100%; background-repeat: no-repeat; }
+.pillar .cap { width: calc(36px * var(--s)); height: calc(42px * var(--s)); background-image: url('../assets/ui/sprites/windows-widgets/pillar-capital.png'); }
+.pillar .shaft { flex: 1; width: calc(24px * var(--s)); background: url('../assets/ui/sprites/windows-widgets/pillar-shaft-tile.png') center bottom / 100% calc(110px * var(--s)) repeat-y; }
+.pillar .base { width: calc(40px * var(--s)); height: calc(42px * var(--s)); background-image: url('../assets/ui/sprites/windows-widgets/pillar-base.png'); }
+
+/* Wood window between the left pillars (.ui9-window-wood of the package: frame edges repeat with the rivet spacing,
+   interior is a seamless wood tile); its nameplate is a separate sprite at original proportions and carries the page title. */
+.window {
+  --ui-scale: 0.72;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0;
+  margin: 0 -10px; padding: 26px 14px 60px;
+  border: solid transparent;
+  border-width: calc(40px * var(--ui-scale)) calc(31px * var(--ui-scale)) calc(33px * var(--ui-scale)) calc(33px * var(--ui-scale));
+  background: url('../assets/ui/sprites/windows-widgets/window-wood-centre-tile.png') left top / calc(336px * var(--ui-scale)) auto repeat padding-box;
+}
+.window::after {
+  content: ''; position: absolute; pointer-events: none;
+  inset: calc(-40px * var(--ui-scale)) calc(-31px * var(--ui-scale)) calc(-33px * var(--ui-scale)) calc(-33px * var(--ui-scale));
+  border: solid transparent;
+  border-width: calc(82px * var(--ui-scale)) calc(78px * var(--ui-scale)) calc(78px * var(--ui-scale)) calc(80px * var(--ui-scale));
+  border-image: url('../assets/ui/sprites/windows-widgets/window-wood-frame.png') 82 78 78 80 round;
+}
+/* The game's pages can be taller than the window: they scroll here, between nameplate and gargoyle. */
+.window-content {
+  position: relative; z-index: 1; align-self: stretch; flex: 1; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center;
+  container-type: size; /* the content sizes itself in cqh, so it always fits between nameplate and gargoyle */
+}
+.window-content > * { flex: none; }
+.window-content .form { width: auto; max-width: 100%; }
+.window > .nameplate {
+  position: absolute; z-index: 4; top: -32px; left: 50%; transform: translateX(-50%); /* above the beam (z-index 3) */
+  height: 41px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Anglican Text', var(--serif); font-size: 21px; line-height: 1; letter-spacing: 0.5px;
+  box-sizing: content-box; padding-inline: 70px; color: var(--gold-light); text-shadow: 0 1px 2px #000; white-space: nowrap;
+}
+/* Plate at source size: the 1x41 middle column only repeats (::before), the 52x41 ends are drawn 1:1 on top (::after).
+   The middle runs 26 px under each end (their opaque part), so no anti-aliased edge between them can let the background through. */
+.window > .nameplate::before, .window > .nameplate::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; }
+.window > .nameplate::before {
+  left: 26px; right: 26px;
+  background: url('../assets/ui/sprites/windows-widgets/window-wood-plate-mid.png') left top / 1px 41px repeat-x;
+}
+.window > .nameplate::after {
+  left: 0; right: 0;
+  background: url('../assets/ui/sprites/windows-widgets/window-wood-plate-left.png') left top / 52px 41px no-repeat,
+              url('../assets/ui/sprites/windows-widgets/window-wood-plate-right.png') right top / 52px 41px no-repeat;
+}
+#menu-screen .logo {
+  --logo: min(340px, 38cqh);
+  width: var(--logo); height: auto; aspect-ratio: 632 / 640; flex: none; margin: 0 auto 2px;
+  display: flex; flex-direction: column; align-items: center; padding-top: calc(var(--logo) * 0.39);
+  background: url('../assets/ui/sprites/emblem-gargoyle.png') center top / contain no-repeat;
+  font-family: var(--serif); font-weight: normal;
+  color: var(--ink); text-shadow: 0 1px 0 rgba(255,240,200,0.7), 0 -1px 0 rgba(0,0,0,0.35); line-height: 1;
+  filter: drop-shadow(0 6px 8px rgba(0,0,0,0.8));
+  font-size: calc(var(--logo) * 0.112);
+}
+/* On the other pages the emblem gives room to their forms. */
+.window-content:has(#page-main[hidden]) .logo { --logo: min(170px, 19cqh); }
+#menu-screen .logo b { font-weight: bold; letter-spacing: 0.06em; }
+#menu-screen .logo b.sql { color: var(--blood); }
+#menu-screen .logo i { font-size: 0.42em; display: flex; align-items: center; gap: 6px; margin: 1px 0; }
+#menu-screen .logo i::before, #menu-screen .logo i::after { content: ''; width: 1.8em; height: 1px; background: linear-gradient(90deg, transparent, var(--ink)); }
+#menu-screen .logo i::after { transform: scaleX(-1); }
+#menu-screen .logo svg { width: 1.4em; height: 1.12em; margin-top: 0.18em; }
+#menu-screen .subtitle { margin: 0 0 min(14px, 2cqh); font-style: italic; font-size: min(14px, 2.6cqh); color: #d8c493; text-shadow: 0 1px 2px #000; text-align: center; }
+
+#page-main { display: flex; flex-direction: column; gap: min(8px, 1.2cqh); width: 100%; align-items: center; }
+#page-main .btn {
+  display: block; position: static; margin: 0; clip-path: none; box-shadow: none;
+  width: 100%; max-width: 330px; height: min(54px, 8cqh); padding: 0 0 3px; cursor: pointer;
+  font-family: var(--serif); font-size: min(19px, 3.2cqh); color: var(--gold-light); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000;
+  background: none; border-style: solid; border-width: min(13px, 1.9cqh) 26px;
+  border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
+}
+#page-main .btn::before, #page-main .btn::after { content: none; }
+#page-main .btn:hover:not(:disabled) { background: none; color: #fff; border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png') 26 44 26 44 fill stretch; }
+#page-main .btn:focus-visible { outline: none; color: #fff8e0; border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch; }
+#page-main .btn:active { transform: translateY(1px); }
+.window > .gargoyle {
+  position: absolute; z-index: 2; left: 50%; bottom: -20px; width: 56px; height: 66px; margin-left: -28px; pointer-events: none;
+  background: url('../assets/ui/sprites/panels-ornaments/gargoyle-crouching.png') center / contain no-repeat; filter: drop-shadow(0 2px 3px #000);
+}
+
+/* Battlefield between the middle and right pillar, under the beam. */
+.view { position: relative; margin: 0 -14px; background: url('../assets/menu/menu-bg.jpg') center / cover no-repeat; box-shadow: inset 0 0 60px rgba(0,0,0,0.75); }
+.view::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0.45), transparent 25%, transparent 85%, rgba(0,0,0,0.35)); pointer-events: none; }
+/* Language banners stand in the picture: unfurled ("on") for the active language, furled ("off") for the other.
+   Both images of a language share one canvas (391x952) with the pole at the same pixels, so switching never moves it. */
+.view { container-type: size; }
+.banner {
+  --h: 55cqh; --w: calc(var(--h) * 391 / 952);
+  /* shifted down so the bottom ledge covers the foot of the pole (spike ends at 938 of 952 canvas rows) */
+  position: absolute; bottom: calc(var(--h) * -110 / 952); width: var(--w); height: var(--h); z-index: 1; padding: 0; border: none; cursor: pointer;
+  background: var(--off) center / 100% 100% no-repeat; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.6)) brightness(0.85);
+  transition: filter 0.2s;
+}
+.banner:hover { filter: drop-shadow(0 6px 10px rgba(0,0,0,0.6)) brightness(1); }
+.banner.active { background-image: var(--on); filter: drop-shadow(0 6px 10px rgba(0,0,0,0.6)); }
+.banner.en { left: calc(var(--w) * 0.17); --on: url('../assets/ui/sprites/banners/banner-en-on.png'); --off: url('../assets/ui/sprites/banners/banner-en-off.png'); }
+.banner.de { left: calc(var(--w) * 1.59); --on: url('../assets/ui/sprites/banners/banner-de-on.png'); --off: url('../assets/ui/sprites/banners/banner-de-off.png'); }
