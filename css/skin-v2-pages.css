@@ -1,6 +1,17 @@
 /* V2 look for the menu sub-pages and the in-game screen (load after skin-v2.css). */
 
 /* ---------- menu sub-pages: stone plaques like the main menu, parchment for tables ---------- */
+/* Main menu and these pages start right under the nameplate; on the pages the emblem takes what the page leaves free,
+   up to its main-menu size. The subtracted heights are what the rest of each page needs (defender: empty highscore
+   table; network game: the join form, its lobby is taller and keeps the small emblem). */
+.window-content:has(#page-skirmish:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 400px)); }
+.window-content:has(#page-defender:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 548px)); }
+.window-content:has(#page-campaign:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 410px)); }
+.window-content:has(#page-settings:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 281px)); }
+.window-content:has(#page-lan:not([hidden]) #lan-lobby[hidden]) .logo { --logo: min(340px, max(19cqh, 100cqh - 199px)); }
+.window-content:has(#page-main:not([hidden]), #page-skirmish:not([hidden]), #page-defender:not([hidden]),
+  #page-campaign:not([hidden]), #page-settings:not([hidden]), #page-lan:not([hidden])) { justify-content: flex-start; }
+
 #menu-screen .menu-page .btn {
   display: inline-block; position: static; margin: 4px auto; clip-path: none; box-shadow: none; cursor: pointer;
   min-width: 190px; height: 38px; padding: 0 0 3px;
