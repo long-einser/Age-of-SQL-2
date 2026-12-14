@@ -13,17 +13,18 @@
   #page-campaign:not([hidden]), #page-settings:not([hidden]), #page-lan:not([hidden])) { justify-content: flex-start; }
 
 #menu-screen .menu-page .btn {
-  display: inline-block; position: static; margin: 4px auto; clip-path: none; box-shadow: none; cursor: pointer;
-  min-width: 190px; height: 38px; padding: 0 0 3px;
-  font-family: var(--serif); font-size: 16px; color: var(--gold-light); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000;
+  display: inline-flex; align-items: center; justify-content: center; position: static; margin: 4px auto; clip-path: none; box-shadow: none; cursor: pointer;
+  /* The plaque faces sit above the middle of their sprites: the bottom padding centres the capitals on the face. */
+  min-width: 190px; height: 38px; padding: 0 0 5px;
+  font-family: var(--serif); font-size: 16px; line-height: 1; color: var(--gold-light); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000;
   background: none; border-style: solid; border-width: 10px 22px;
   border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone.png') 22 40 22 40 fill stretch;
 }
 #menu-screen .menu-page .btn:hover:not(:disabled) { color: #fff; border-image: url('../assets/ui/sprites/plaques-icons/plaque-stone-glow.png') 26 44 26 44 fill stretch; }
 #menu-screen .menu-page .btn:active:not(:disabled) { transform: translateY(1px); }
-#menu-screen .menu-page .btn.small { min-width: 0; height: 34px; margin: 0; border-width: 7px 16px; font-size: 14px; }
+#menu-screen .menu-page .btn.small { min-width: 0; height: 34px; margin: 0; border-width: 7px 16px; padding-bottom: 3px; font-size: 14px; }
 #menu-screen .menu-page .btn.big.gold {
-  display: block; width: 330px; max-width: 100%; height: 50px; margin: 8px auto 2px; border-width: 13px 26px; font-size: 19px; color: #fff8e0;
+  display: flex; width: 330px; max-width: 100%; height: 50px; margin: 8px auto 2px; border-width: 13px 26px; font-size: 19px; color: #fff8e0;
   border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch;
 }
 #menu-screen .menu-page .btn.big.gold:hover:not(:disabled) { filter: brightness(1.15); border-image: url('../assets/ui/sprites/plaques-icons/plaque-gold.png') 28 44 28 44 fill stretch; }
