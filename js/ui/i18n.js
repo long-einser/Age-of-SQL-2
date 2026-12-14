@@ -29,7 +29,7 @@
     'menu.missionStart': 'Mission starten',
     'menu.locked': 'Gesperrt - schließe zuerst die vorherige Mission ab',
     'menu.completed': 'Abgeschlossen',
-    'menu.defender': 'Defender',
+    'menu.defender': 'Verteidigung',
     'menu.defenderDesc': 'Endlose Wellen greifen dein Dorf an, jede stärker als die vorige. Halte so lange durch, wie du kannst: Punkte gibt es für jeden besiegten Gegner und jede überstandene Welle. Das Spiel endet, wenn dein letztes Dorfzentrum fällt.',
     'menu.lan': 'Netzwerkspiel (LAN)',
     'lan.join': 'Beitreten',
@@ -321,7 +321,7 @@
     'hint.incomplete': 'Die Anweisung ist unvollständig.',
     'hint.ambiguous': 'Die Spalte "{name}" ist mehrdeutig. Schreibe tabelle.spalte, z. B. u.{name}.',
 
-    'schema.game': 'Spielzeit in Sekunden, Kartengröße, Modus. Im Defender: aktuelle Welle, Sekunden bis zur nächsten, Punkte',
+    'schema.game': 'Spielzeit in Sekunden, Kartengröße, Modus. In der Verteidigung: aktuelle Welle, Sekunden bis zur nächsten, Punkte',
     'schema.players': 'Spieler: is_you = 1 bist du, gleiches team (nicht 0) = verbündet',
     'schema.resources': 'Deine Rohstoffe und Bevölkerung',
     'schema.unit_types': 'Werte und Kosten aller Einheiten',
