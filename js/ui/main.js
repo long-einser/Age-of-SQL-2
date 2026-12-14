@@ -20,7 +20,7 @@
   ];
 
   const settings = Object.assign(
-    { lang: /^de\b/i.test(navigator.language || '') ? 'de' : 'en', helpers: true, music: true, volume: 60, speed: 1, mode: 'standard', difficulty: 'normal', mapSize: 'medium', seed: randomSeed(), playerName: '' },
+    { lang: /^de\b/i.test(navigator.language || '') ? 'de' : 'en', helpers: true, music: true, volume: 15, speed: 1, mode: 'standard', difficulty: 'normal', mapSize: 'medium', seed: randomSeed(), playerName: '' },
     JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
   );
   const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
