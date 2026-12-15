@@ -6,7 +6,7 @@
    table; network game: the join form, its lobby is taller and keeps the small emblem). */
 .window-content:has(#page-skirmish:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 400px)); }
 .window-content:has(#page-defender:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 548px)); }
-.window-content:has(#page-campaign:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 410px)); }
+.window-content:has(#page-campaign:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 504px)); }
 .window-content:has(#page-settings:not([hidden])) .logo { --logo: min(340px, max(19cqh, 100cqh - 281px)); }
 .window-content:has(#page-lan:not([hidden]) #lan-lobby[hidden]) .logo { --logo: min(340px, max(19cqh, 100cqh - 199px)); }
 .window-content:has(#page-main:not([hidden]), #page-skirmish:not([hidden]), #page-defender:not([hidden]),
@@ -46,10 +46,9 @@
 #menu-screen table.highscores td { border-bottom-color: rgba(80,50,20,0.18); }
 #menu-screen table.highscores tr.mine td { color: #6b3a08; }
 
-#menu-screen #mission-list li { margin: 4px 0; }
-#menu-screen #mission-list .btn { width: 330px; max-width: 100%; height: 46px; margin: 0; }
+#menu-screen #mission-list li { margin: 3px 0; }
+#menu-screen #mission-list .btn { width: 330px; max-width: 100%; height: 40px; margin: 0; }
 #menu-screen #mission-list li.locked .btn { filter: grayscale(0.7) brightness(0.7); opacity: 1; }
-#menu-screen #mission-list em { font-size: 12px; color: #d8c493; text-shadow: 0 1px 2px #000; }
 
 /* ---------- in-game: the menu hall around the map ---------- */
 #game-screen {

@@ -156,8 +156,7 @@ html, body { margin: 0; height: 100%; background: #0b0a08; color: var(--parchmen
 #mission-list { list-style: none; padding: 0; margin: 10px 0 18px; }
 #mission-list li { margin: 8px 0; }
 #mission-list .btn { width: 320px; }
-#mission-list em { display: block; font-size: 12px; color: #c9b07a; }
-#mission-list em.done { color: var(--good); }
+#mission-list .done-mark { color: var(--good); }
 #page-reference .cheatsheet { max-height: 60vh; text-align: left; margin-bottom: 14px; }
 
 /* ---------- game layout ---------- */

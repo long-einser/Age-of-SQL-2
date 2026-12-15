@@ -389,17 +389,31 @@
     'objective.haveUnits': 'Habe {count}x {unit}',
     'objective.stock': 'Habe {amount} {resource} auf Lager',
     'objective.events': 'Lass ein Event laufen, das untätige Dorfbewohner beschäftigt',
+    'objective.working': '{count} Dorfbewohner sammeln {resource}',
+    'objective.repair': 'Repariere {count} Gebäude',
 
-    'mission.settlement.title': '1. Die Siedlung',
+    'mission.arrival.title': '1. Die Ankunft',
+    'mission.arrival.brief':
+      'Willkommen! In diesem Spiel gibst du jeden Befehl mit SQL. Deine Welt ist eine Datenbank: Jede Einheit ist eine Zeile in der Tabelle units.\n\nSchritt 1: Schau dir deine Einheiten an. Tippe diesen Befehl ins Eingabefeld und drücke Enter:\nSELECT * FROM units;\n\nSchritt 2: Merk dir die id eines Dorfbewohners und schick ihn zum Holzfällen. Setze statt 1234 seine id ein:\nUPDATE units SET task = \'wood\' WHERE id = 1234;\n\nSchick so einen zweiten Dorfbewohner los und sammle 100 Holz.',
+    'mission.settlement.title': '2. Die Siedlung',
     'mission.settlement.brief':
-      'Deine Siedler haben einen Platz für ein neues Dorf gefunden. Bring die Wirtschaft in Gang: Schick Dorfbewohner zum Holzfällen und Beerensammeln, bilde neue Dorfbewohner aus und baue ein Haus.\n\nNützlich:\nSELECT * FROM units;\nUPDATE units SET task = \'wood\' WHERE id = 3;\nINSERT INTO units (type) VALUES (\'villager\');\nINSERT INTO buildings (type, x, y) VALUES (\'house\', 10, 12);',
-    'mission.border_watch.title': '2. Die Grenzwacht',
+      'Mehr Hände, mehr Holz. Mit INSERT legst du neue Zeilen an: eine neue Zeile in units ist ein neuer Dorfbewohner, eine neue Zeile in buildings ein neues Gebäude.\n\nNützlich:\nINSERT INTO units (type) VALUES (\'villager\');\nUPDATE units SET task = \'food\' WHERE id = 1234;\nINSERT INTO buildings (type) VALUES (\'house\');\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id = 1234;\n\nlast_insert_rowid() ist die id der zuletzt eingefügten Zeile, hier also das neue Haus. Ohne x und y sucht das Spiel einen freien Platz nahe dem Dorfzentrum.',
+    'mission.supplies.title': '3. Vorräte',
+    'mission.supplies.brief':
+      'Gold und Stein liegen weiter verstreut. Mit WHERE filterst du Zeilen, mit ORDER BY sortierst du sie, mit LIMIT nimmst du nur die ersten. dist(x1, y1, x2, y2) misst den Abstand zwischen zwei Feldern.\n\nNützlich:\nSELECT x, y FROM buildings WHERE type = \'town_center\';\nSELECT id, x, y, amount FROM resource_nodes WHERE resource = \'gold\' ORDER BY dist(x, y, 20, 20) LIMIT 3;\nUPDATE units SET task = \'gold\', target_id = 567 WHERE id = 1234;\nINSERT INTO buildings (type) VALUES (\'farm\');\n\nSetze bei dist die Koordinaten deines Dorfzentrums ein. Eine fertige Farm liefert Nahrung: UPDATE units SET task = \'food\', target_id = <id der Farm> WHERE id = 1234;',
+    'mission.village.title': '4. Das Dorf wächst',
+    'mission.village.brief':
+      'Jetzt wird es voll. Statt jede id abzuschreiben, wählst du Einheiten mit einer Unterabfrage aus. Die Ansicht idle_villagers zeigt alle untätigen Dorfbewohner. Jedes Haus erhöht die Bevölkerungsgrenze um 5.\n\nNützlich:\nSELECT * FROM idle_villagers;\nUPDATE units SET task = \'wood\' WHERE id IN (SELECT id FROM idle_villagers LIMIT 2);\nUPDATE buildings SET rally_task = \'food\' WHERE type = \'town_center\';\nINSERT INTO units (type) VALUES (\'villager\'), (\'villager\');\n\nMit rally_task bekommt jeder neue Dorfbewohner gleich eine Aufgabe.',
+    'mission.recruits.title': '5. Die Rekruten',
+    'mission.recruits.brief':
+      'Ein Dorf braucht Schutz. Baue eine Kaserne und einen Schießstand und bilde dort Soldaten aus. Die Tabelle production zeigt, was gerade ausgebildet wird.\n\nNützlich:\nINSERT INTO buildings (type) VALUES (\'barracks\'), (\'archery_range\');\nUPDATE units SET task = \'build\' WHERE id IN (SELECT id FROM idle_villagers);\nINSERT INTO units (type) VALUES (\'swordsman\'), (\'swordsman\');\nINSERT INTO units (type) VALUES (\'archer\');\nSELECT * FROM production;\nSELECT type, COUNT(*) FROM units WHERE owner = 1 GROUP BY type;\n\nOhne target_id baut ein Dorfbewohner am nächsten unfertigen Gebäude. Soldaten kosten Gold: Wird es knapp, schick Dorfbewohner zum Gold.',
+    'mission.border_watch.title': '6. Die Grenzwacht',
     'mission.border_watch.brief':
-      'Späher melden feindliche Trupps im Osten. Baue einen Turm und eine Kaserne und halte durch, bis Verstärkung kommt.\n\nNützlich:\nINSERT INTO buildings (type, x, y) VALUES (\'tower\', 20, 20);\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id IN (1, 2);\nUPDATE units SET task = \'attack\' WHERE type = \'swordsman\';',
-    'mission.conquest.title': '3. Der Feldzug',
+      'Späher melden feindliche Trupps im Osten, und ein erster Überfall hat dein Dorfzentrum beschädigt. Repariere es, baue einen Turm und eine Kaserne und halte durch, bis Verstärkung kommt.\n\nNützlich:\nUPDATE units SET task = \'repair\', target_id = (SELECT id FROM my_buildings WHERE type = \'town_center\') WHERE id IN (SELECT id FROM idle_villagers LIMIT 2);\nINSERT INTO buildings (type) VALUES (\'tower\');\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id IN (1234, 1235);\nSELECT * FROM enemies;\nUPDATE units SET task = \'attack\' WHERE type = \'swordsman\';',
+    'mission.conquest.title': '7. Der Feldzug',
     'mission.conquest.brief':
       'Ein Nachbarfürst bedroht das Land. Baue eine Armee auf und zerstöre sein Dorfzentrum.\n\nNützlich:\nSELECT type, COUNT(*) FROM units WHERE owner = 1 GROUP BY type;\nUPDATE units SET task = \'attack\', target_x = 40, target_y = 12 WHERE owner = 1 AND type <> \'villager\';',
-    'mission.administration.title': '4. Die Verwaltung',
+    'mission.administration.title': '8. Die Verwaltung',
     'mission.administration.brief':
       'Das Dorf wächst, und du kannst nicht mehr jeden Befehl selbst geben. Baue ein Rathaus und lass ein Event die Arbeit verteilen. In dieser Mission kann das Rathaus in jedem Modus gebaut werden, auch im Standard-Modus.\n\nZiele: Rathaus bauen, ein Event laufen lassen, das untätige Dorfbewohner beschäftigt, 30 Dorfbewohner und 1000 Holz auf Lager.\n\nNützlich:\nINSERT INTO buildings (type) VALUES (\'town_hall\');\nCREATE EVENT busy ON SCHEDULE EVERY 5 SECOND DO UPDATE units SET task = \'wood\' WHERE id IN (SELECT id FROM idle_villagers);\nUPDATE buildings SET rally_task = \'wood\' WHERE type = \'town_center\';\nSELECT * FROM events;',
   };
@@ -791,17 +805,31 @@
     'objective.haveUnits': 'Have {count}x {unit}',
     'objective.stock': 'Have {amount} {resource} in stock',
     'objective.events': 'Run an event that keeps idle villagers busy',
+    'objective.working': '{count} villagers gathering {resource}',
+    'objective.repair': 'Repair {count} building(s)',
 
-    'mission.settlement.title': '1. The Settlement',
+    'mission.arrival.title': '1. The Arrival',
+    'mission.arrival.brief':
+      'Welcome! In this game you give every order with SQL. Your world is a database: every unit is a row in the table units.\n\nStep 1: Look at your units. Type this command into the input field and press Enter:\nSELECT * FROM units;\n\nStep 2: Note the id of a villager and send them to chop wood. Use their id instead of 1234:\nUPDATE units SET task = \'wood\' WHERE id = 1234;\n\nSend a second villager the same way and gather 100 wood.',
+    'mission.settlement.title': '2. The Settlement',
     'mission.settlement.brief':
-      'Your settlers found a place for a new village. Get the economy going: send villagers to chop wood and gather berries, train new villagers and build a house.\n\nUseful:\nSELECT * FROM units;\nUPDATE units SET task = \'wood\' WHERE id = 3;\nINSERT INTO units (type) VALUES (\'villager\');\nINSERT INTO buildings (type, x, y) VALUES (\'house\', 10, 12);',
-    'mission.border_watch.title': '2. The Border Watch',
+      'More hands, more wood. INSERT adds new rows: a new row in units is a new villager, a new row in buildings a new building.\n\nUseful:\nINSERT INTO units (type) VALUES (\'villager\');\nUPDATE units SET task = \'food\' WHERE id = 1234;\nINSERT INTO buildings (type) VALUES (\'house\');\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id = 1234;\n\nlast_insert_rowid() is the id of the row inserted last, here the new house. Without x and y the game picks a free spot near the town center.',
+    'mission.supplies.title': '3. Supplies',
+    'mission.supplies.brief':
+      'Gold and stone lie further apart. WHERE filters rows, ORDER BY sorts them and LIMIT keeps only the first ones. dist(x1, y1, x2, y2) measures the distance between two tiles.\n\nUseful:\nSELECT x, y FROM buildings WHERE type = \'town_center\';\nSELECT id, x, y, amount FROM resource_nodes WHERE resource = \'gold\' ORDER BY dist(x, y, 20, 20) LIMIT 3;\nUPDATE units SET task = \'gold\', target_id = 567 WHERE id = 1234;\nINSERT INTO buildings (type) VALUES (\'farm\');\n\nUse the coordinates of your town center in dist. A finished farm yields food: UPDATE units SET task = \'food\', target_id = <id of the farm> WHERE id = 1234;',
+    'mission.village.title': '4. The Growing Village',
+    'mission.village.brief':
+      'It is getting crowded. Instead of copying every id, pick units with a subquery. The view idle_villagers shows all idle villagers. Every house raises the population limit by 5.\n\nUseful:\nSELECT * FROM idle_villagers;\nUPDATE units SET task = \'wood\' WHERE id IN (SELECT id FROM idle_villagers LIMIT 2);\nUPDATE buildings SET rally_task = \'food\' WHERE type = \'town_center\';\nINSERT INTO units (type) VALUES (\'villager\'), (\'villager\');\n\nWith rally_task every new villager gets a task right away.',
+    'mission.recruits.title': '5. The Recruits',
+    'mission.recruits.brief':
+      'A village needs protection. Build barracks and an archery range and train soldiers there. The table production shows what is being trained.\n\nUseful:\nINSERT INTO buildings (type) VALUES (\'barracks\'), (\'archery_range\');\nUPDATE units SET task = \'build\' WHERE id IN (SELECT id FROM idle_villagers);\nINSERT INTO units (type) VALUES (\'swordsman\'), (\'swordsman\');\nINSERT INTO units (type) VALUES (\'archer\');\nSELECT * FROM production;\nSELECT type, COUNT(*) FROM units WHERE owner = 1 GROUP BY type;\n\nWithout target_id a villager builds at the nearest unfinished building. Soldiers cost gold: when it runs low, send villagers to mine gold.',
+    'mission.border_watch.title': '6. The Border Watch',
     'mission.border_watch.brief':
-      'Scouts report enemy troops in the east. Build a tower and barracks and hold out until reinforcements arrive.\n\nUseful:\nINSERT INTO buildings (type, x, y) VALUES (\'tower\', 20, 20);\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id IN (1, 2);\nUPDATE units SET task = \'attack\' WHERE type = \'swordsman\';',
-    'mission.conquest.title': '3. The Campaign',
+      'Scouts report enemy troops in the east, and a first raid has damaged your town center. Repair it, build a tower and barracks and hold out until reinforcements arrive.\n\nUseful:\nUPDATE units SET task = \'repair\', target_id = (SELECT id FROM my_buildings WHERE type = \'town_center\') WHERE id IN (SELECT id FROM idle_villagers LIMIT 2);\nINSERT INTO buildings (type) VALUES (\'tower\');\nUPDATE units SET task = \'build\', target_id = last_insert_rowid() WHERE id IN (1234, 1235);\nSELECT * FROM enemies;\nUPDATE units SET task = \'attack\' WHERE type = \'swordsman\';',
+    'mission.conquest.title': '7. The Campaign',
     'mission.conquest.brief':
       'A neighbouring lord threatens the land. Build an army and destroy his town center.\n\nUseful:\nSELECT type, COUNT(*) FROM units WHERE owner = 1 GROUP BY type;\nUPDATE units SET task = \'attack\', target_x = 40, target_y = 12 WHERE owner = 1 AND type <> \'villager\';',
-    'mission.administration.title': '4. The Administration',
+    'mission.administration.title': '8. The Administration',
     'mission.administration.brief':
       'The village grows, and you can no longer give every order yourself. Build a town hall and let an event share out the work. In this mission the town hall can be built in every mode, including standard mode.\n\nObjectives: build a town hall, run an event that keeps idle villagers busy, have 30 villagers and 1000 wood in stock.\n\nUseful:\nINSERT INTO buildings (type) VALUES (\'town_hall\');\nCREATE EVENT busy ON SCHEDULE EVERY 5 SECOND DO UPDATE units SET task = \'wood\' WHERE id IN (SELECT id FROM idle_villagers);\nUPDATE buildings SET rally_task = \'wood\' WHERE type = \'town_center\';\nSELECT * FROM events;',
   };

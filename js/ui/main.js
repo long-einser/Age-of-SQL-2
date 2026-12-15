@@ -136,9 +136,11 @@
     const done = completedMissions();
     const esc = AOS.HudUtil.esc;
     $('mission-list').innerHTML = AOS.Campaign.map((m, i) => {
-      const unlocked = i === 0 || done.includes(AOS.Campaign[i - 1].id);
-      const status = done.includes(m.id) ? `<em class="done">${esc(t('menu.completed'))}</em>` : unlocked ? '' : `<em>${esc(t('menu.locked'))}</em>`;
-      return `<li class="${unlocked ? '' : 'locked'}"><button class="btn mission" data-mission="${m.id}" ${unlocked ? '' : 'disabled'}>${esc(t('mission.' + m.id + '.title'))}</button>${status}</li>`;
+      const unlocked = AOS.isMissionUnlocked(i, done);
+      const finished = done.includes(m.id);
+      const status = finished ? t('menu.completed') : unlocked ? '' : t('menu.locked');
+      const mark = finished ? ' <span class="done-mark" aria-hidden="true">✓</span>' : '';
+      return `<li class="${unlocked ? '' : 'locked'}" title="${esc(status)}"><button class="btn mission" data-mission="${m.id}" ${unlocked ? '' : 'disabled'}>${esc(t('mission.' + m.id + '.title'))}${mark}</button></li>`;
     }).join('');
   }
 

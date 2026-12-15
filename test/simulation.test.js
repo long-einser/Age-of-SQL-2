@@ -43,9 +43,9 @@ test('campaign missions can be created', async () => {
   }
 });
 
-test('the first campaign mission can be won with SQL commands', async () => {
+test('the settlement mission can be won with SQL commands', async () => {
   const AOS = loadGame();
-  const g = await newGame({ mission: AOS.Campaign[0] });
+  const g = await newGame({ mission: AOS.Campaign.find((m) => m.id === 'settlement') });
   assert.ok(g.run("UPDATE units SET task = 'wood' WHERE id IN (SELECT id FROM units WHERE type = 'villager' LIMIT 2)").ok);
   assert.ok(g.run("UPDATE units SET task = 'food' WHERE type = 'villager' AND task = 'idle'").ok);
   for (let i = 0; i < 40 && !g.state.result; i++) {

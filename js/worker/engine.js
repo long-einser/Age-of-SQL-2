@@ -9,7 +9,7 @@
   // ---------- creation ----------
 
   function newPlayerStats() {
-    return { gathered: { food: 0, wood: 0, gold: 0, stone: 0 }, built: {}, trained: {}, kills: 0, losses: 0 };
+    return { gathered: { food: 0, wood: 0, gold: 0, stone: 0 }, built: {}, trained: {}, repaired: 0, kills: 0, losses: 0 };
   }
 
   // Slots of the game. Single player: you (team 1) and the enemy (team 2), which only gets a base against the AI.
@@ -94,6 +94,9 @@
     if (multiplayer) withBase.forEach((p, i) => setupBase(state, p.id, gen.starts[i], extra));
     else for (const p of slots) if (p.base) setupBase(state, p.id, gen.starts[p.id === YOU ? 0 : 1], extra);
     for (const p of slots) state.schedules[p.id] = [];
+    if (mission && mission.townCenterHp) {
+      for (const b of Object.values(state.buildings)) if (b.owner === YOU && b.type === 'town_center') b.hp = Math.round(b.hp * mission.townCenterHp);
+    }
     updateVisibility(state);
     return state;
   }
@@ -1142,6 +1145,7 @@
     if (b.hp >= def.hp) {
       b.hp = def.hp;
       b.repairOwed = null;
+      state.stats[b.owner].repaired++;
       state.events.push({ type: 'repaired', owner: b.owner, id: b.id, building: b.type });
       finishOrder(state, u);
     }
@@ -1268,6 +1272,10 @@
         return { value: st.trained[o.unit] || 0, target: o.count };
       case 'have_units':
         return { value: Object.values(state.units).filter((u) => u.owner === YOU && u.type === o.unit).length, target: o.count };
+      case 'working':
+        return { value: Object.values(state.units).filter((u) => u.owner === YOU && u.task === o.task).length, target: o.count };
+      case 'repair':
+        return { value: st.repaired, target: o.count };
       case 'stock':
         return { value: Math.floor(state.players[YOU].res[o.resource]), target: o.amount };
       case 'events':

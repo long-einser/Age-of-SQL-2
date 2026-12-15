@@ -156,6 +156,10 @@
         return t('objective.destroy', { building: t('building.' + o.building) });
       case 'have_units':
         return t('objective.haveUnits', { count: o.count, unit: t('unit.' + o.unit) });
+      case 'working':
+        return t('objective.working', { count: o.count, resource: t('res.' + o.task) });
+      case 'repair':
+        return t('objective.repair', { count: o.count });
       case 'stock':
         return t('objective.stock', { amount: o.amount, resource: t('res.' + o.resource) });
       case 'events':
