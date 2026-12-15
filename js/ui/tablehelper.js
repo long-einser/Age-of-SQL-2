@@ -102,7 +102,7 @@
         : { label: taskLabel(task), value: unitOrder(task) });
     }
     if (column === 'target_x' || column === 'target_y') {
-      const tasks = taskOptions(row.type).filter((task) => task !== 'idle' && task !== 'build');
+      const tasks = taskOptions(row.type).filter((task) => task !== 'idle' && task !== 'build' && task !== 'repair');
       return tasks.map((task) => Object.assign({}, pickTile, {
         label: () => t('helper.withTile', { task: taskLabel(task) }),
         value: (tile) => unitOrder(task, tile),
@@ -126,7 +126,7 @@
     return list.sort((a, b) => Math.hypot(a.x - row.x, a.y - row.y) - Math.hypot(b.x - row.x, b.y - row.y)).slice(0, TARGETS_PER_GROUP);
   }
 
-  // target_id choices: visible enemies, and for villagers own foundations, farms and known resource nodes.
+  // target_id choices: visible enemies, and for villagers own foundations, damaged buildings, farms and known resource nodes.
   function targetItems(row, ctx) {
     const w = ctx.world;
     if (!w) return [];
@@ -140,6 +140,10 @@
     const own = [...w.buildings.values()].filter((b) => AOS.Player.isMe(b.owner));
     for (const b of nearest(own.filter((b) => b.progress < 1), row)) {
       items.push({ label: t('helper.target.build', { name: t('building.' + b.type), id: b.id }), value: unitOrder('build', { id: b.id }) });
+    }
+    for (const b of nearest(own.filter((b) => b.progress >= 1 && b.hp < b.maxHp), row)) {
+      const hp = Math.floor((b.hp / b.maxHp) * 100);
+      items.push({ label: t('helper.target.repair', { name: t('building.' + b.type), id: b.id, hp }), value: unitOrder('repair', { id: b.id }) });
     }
     for (const b of nearest(own.filter((b) => b.type === 'farm' && b.progress >= 1), row)) {
       items.push({ label: t('helper.target.gather', { task: 'food', name: t('building.farm'), id: b.id, x: b.x, y: b.y }), value: unitOrder('food', { id: b.id }) });

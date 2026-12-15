@@ -65,7 +65,9 @@
     UNIT_TYPES,
     BUILDING_TYPES,
     NODE_TYPES,
-    TASKS: ['idle', 'move', 'food', 'wood', 'gold', 'stone', 'build', 'attack'],
+    TASKS: ['idle', 'move', 'food', 'wood', 'gold', 'stone', 'build', 'repair', 'attack'],
+    // Share of a building's cost that repairing it from 0 to full hp costs.
+    REPAIR_COST: 0.5,
     GATHER_TASKS: ['food', 'wood', 'gold', 'stone'],
     GATHER_RATE: { food: 0.45, farm: 0.4, wood: 0.55, gold: 0.45, stone: 0.4 },
     CARRY_CAPACITY: 10,

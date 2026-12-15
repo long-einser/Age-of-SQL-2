@@ -28,6 +28,7 @@
       "INSERT INTO buildings (type, x, y) VALUES ('house', 20, 24);",
       "UPDATE units SET task = 'build', target_id = last_insert_rowid() WHERE id IN (2, 3);",
       "UPDATE units SET task = 'build' WHERE type = 'villager' AND task = 'idle';",
+      "UPDATE units SET task = 'repair', target_id = 1 WHERE id IN (2, 3);",
       'SELECT type, size, wood_cost, stone_cost, build_time FROM building_types;',
     ],
     'cheat.train': [
@@ -265,6 +266,10 @@
           return AOS.Player.isMe(e.owner) ? { text: t('event.trained', { unit: t('unit.' + e.unit), id: e.id }), cls: 'good' } : null;
         case 'built':
           return AOS.Player.isMe(e.owner) ? { text: t('event.built', { building: t('building.' + e.building), id: e.id }), cls: 'good', toast: true } : null;
+        case 'repaired':
+          return AOS.Player.isMe(e.owner) ? { text: t('event.repaired', { building: t('building.' + e.building), id: e.id }), cls: 'good' } : null;
+        case 'repairNoRes':
+          return AOS.Player.isMe(e.owner) ? { text: t('event.repairNoRes', { id: e.id, resource: t('res.' + e.resource) }), cls: 'warn', toast: true } : null;
         case 'noResource':
           return AOS.Player.isMe(e.owner) ? { text: t('event.noResource', { id: e.id, resource: t('res.' + e.resource) }), cls: 'warn', toast: true } : null;
         case 'noDropoff':

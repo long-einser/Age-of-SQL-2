@@ -44,6 +44,7 @@ In the game:
 - The simulation (`js/worker/engine.js`) is authoritative. Every tick it rewrites the player's view in SQLite (`js/worker/db.js`): own units and buildings, visible enemies, explored map and resource nodes.
 - Player commands run inside a savepoint. Triggers on `units`, `buildings` and `production` call JS functions that validate each change and collect game orders; the orders are applied only if the whole command succeeds.
   - `UPDATE units SET task/target_x/target_y/target_id` = order units
+    - `task = 'repair'` mends a damaged own building at build speed; full repair costs `Data.REPAIR_COST` (half) of the building cost
   - `INSERT INTO units (type)` or `INSERT INTO production (unit_type)` = train
   - `INSERT INTO buildings (type, x, y)` = place a building; without `x, y` the engine picks a free explored spot near the first town center (or near `near_x, near_y`)
   - `UPDATE buildings SET rally_x, rally_y, rally_task` = rally point and the task of new villagers

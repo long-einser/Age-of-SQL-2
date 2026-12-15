@@ -411,7 +411,7 @@
   }
 
   function issueOrder(state, u, task, tx, ty, tid) {
-    if (u.type === 'villager' && (task === 'build' || task === 'attack')) {
+    if (u.type === 'villager' && (task === 'build' || task === 'repair' || task === 'attack')) {
       if (D.GATHER_TASKS.includes(u.task)) u.resume = { task: u.task, tx: u.tx, ty: u.ty };
     } else u.resume = null;
     clearOrder(state, u);
@@ -622,7 +622,7 @@
   function validateOrder(state, owner, u, task, tx, ty, tid, pendingBuildings) {
     if (!D.TASKS.includes(task)) return err('err.unknownTask', { task, list: D.TASKS.join(', ') });
     const isVillager = u.type === 'villager';
-    if ((D.GATHER_TASKS.includes(task) || task === 'build') && !isVillager) return err('err.villagerOnly', { task, id: u.id, type: u.type });
+    if ((D.GATHER_TASKS.includes(task) || task === 'build' || task === 'repair') && !isVillager) return err('err.villagerOnly', { task, id: u.id, type: u.type });
     if ((tx == null) !== (ty == null)) return err('err.bothCoords');
     if (tx != null && (!Number.isFinite(tx) || !Number.isFinite(ty) || !inside(state, Math.floor(tx), Math.floor(ty)))) {
       return err('err.outsideMap', { size: state.size });
@@ -633,6 +633,12 @@
       const pending = pendingBuildings && pendingBuildings.includes(tid);
       if (!pending && (!b || b.owner !== owner)) return err('err.notYourBuilding', { id: tid });
       if (b && b.progress >= 1) return err('err.alreadyBuilt', { id: tid });
+    }
+    if (task === 'repair' && tid != null) {
+      const b = state.buildings[tid];
+      if (!b || b.owner !== owner) return err('err.notYourBuilding', { id: tid });
+      if (isFoundation(b)) return err('err.notBuiltYet', { id: tid });
+      if (!isDamaged(b)) return err('err.notDamaged', { id: tid });
     }
     if (task === 'attack' && tid != null) {
       const t = getEntity(state, tid);
@@ -811,6 +817,9 @@
         break;
       case 'build':
         build(state, u, dt);
+        break;
+      case 'repair':
+        repair(state, u, dt);
         break;
       case 'attack':
         attack(state, u, dt);
@@ -1048,29 +1057,46 @@
     state.events.push({ type: 'nodeGone', id: node.id });
   }
 
-  function build(state, u, dt) {
-    let b = u.tid != null ? state.buildings[u.tid] : null;
-    if (b && (b.progress >= 1 || b.owner !== u.owner)) b = null;
-    if (!b) {
-      let bestD = Infinity;
-      for (const c of Object.values(state.buildings)) {
-        if (c.owner !== u.owner || c.progress >= 1) continue;
-        const d = distToRect(u.x, u.y, c.x, c.y, c.size);
-        if (d < bestD) {
-          bestD = d;
-          b = c;
-        }
+  function isFoundation(b) {
+    return b.progress < 1;
+  }
+
+  function isDamaged(b) {
+    return b.progress >= 1 && b.hp < D.BUILDING_TYPES[b.type].hp;
+  }
+
+  // The ordered own building if it still `fits`, else the nearest own one that does (and it becomes the target).
+  function workTarget(state, u, fits) {
+    const ordered = u.tid != null ? state.buildings[u.tid] : null;
+    if (ordered && ordered.owner === u.owner && fits(ordered)) return ordered;
+    let best = null, bestD = Infinity;
+    for (const c of Object.values(state.buildings)) {
+      if (c.owner !== u.owner || !fits(c)) continue;
+      const d = distToRect(u.x, u.y, c.x, c.y, c.size);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
       }
-      if (!b) {
-        finishOrder(state, u);
-        return;
-      }
-      u.tid = b.id;
     }
-    const arrived = moveTo(state, u, dt, b.x, b.y, b.x + b.size - 1, b.y + b.size - 1, b.type !== 'farm');
-    if (!arrived) return;
+    if (best) u.tid = best.id;
+    return best;
+  }
+
+  // Walks to the building and swings the hammer once there; true when arrived.
+  function hammerAt(state, u, dt, b) {
+    if (!moveTo(state, u, dt, b.x, b.y, b.x + b.size - 1, b.y + b.size - 1, b.type !== 'farm')) return false;
     u.anim = 'build';
     u.dir = screenDir(b.x + b.size / 2 - u.x, b.y + b.size / 2 - u.y);
+    return true;
+  }
+
+  function build(state, u, dt) {
+    const b = workTarget(state, u, isFoundation);
+    if (!b) {
+      finishOrder(state, u);
+      return;
+    }
+    if (!hammerAt(state, u, dt, b)) return;
     const def = D.BUILDING_TYPES[b.type];
     const step = dt / def.buildTime;
     b.progress = Math.min(1, b.progress + step);
@@ -1083,6 +1109,41 @@
         issueOrder(state, u, 'food', null, null, b.id);
         b.farmer = u.id;
       } else finishOrder(state, u);
+    }
+  }
+
+  // Repairs at build speed; restoring the full hp costs D.REPAIR_COST of the building cost, paid in whole units as it goes.
+  function repair(state, u, dt) {
+    const b = workTarget(state, u, isDamaged);
+    if (!b) {
+      finishOrder(state, u);
+      return;
+    }
+    if (!hammerAt(state, u, dt, b)) return;
+    const def = D.BUILDING_TYPES[b.type];
+    const heal = Math.min(def.hp - b.hp, (def.hp / def.buildTime) * dt);
+    const owed = b.repairOwed || (b.repairOwed = {});
+    const res = state.players[u.owner].res;
+    const due = {};
+    for (const r of D.RESOURCES) {
+      due[r] = (owed[r] || 0) + ((def.cost[r] || 0) * D.REPAIR_COST * heal) / def.hp;
+      if (Math.floor(due[r]) > res[r]) {
+        state.events.push({ type: 'repairNoRes', owner: u.owner, id: u.id, resource: r });
+        finishOrder(state, u);
+        return;
+      }
+    }
+    for (const r of D.RESOURCES) {
+      const whole = Math.floor(due[r]);
+      res[r] -= whole;
+      owed[r] = due[r] - whole;
+    }
+    b.hp += heal;
+    if (b.hp >= def.hp) {
+      b.hp = def.hp;
+      b.repairOwed = null;
+      state.events.push({ type: 'repaired', owner: b.owner, id: b.id, building: b.type });
+      finishOrder(state, u);
     }
   }
 

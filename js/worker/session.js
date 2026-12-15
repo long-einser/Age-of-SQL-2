@@ -6,7 +6,7 @@
   const E = AOS.Engine;
   const SPECTATOR = 0;
   // Events only the owner hears about; everything else (shots, deaths, waves, defeats) goes to every view.
-  const PRIVATE_EVENTS = new Set(['eventsPaused', 'eventsResumed', 'eventRun', 'eventFailed', 'placed', 'trained', 'underAttack', 'stuck', 'noDropoff', 'noResource', 'built', 'tributeSent', 'tributeReceived']);
+  const PRIVATE_EVENTS = new Set(['eventsPaused', 'eventsResumed', 'eventRun', 'eventFailed', 'placed', 'trained', 'underAttack', 'stuck', 'noDropoff', 'noResource', 'built', 'repaired', 'repairNoRes', 'tributeSent', 'tributeReceived']);
 
   class Session {
     // humans: player ids that get an own database. describeError(raw, pid) turns an error into the text of events.last_error.

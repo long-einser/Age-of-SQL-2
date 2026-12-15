@@ -298,3 +298,56 @@ test('every event run and skip is reported for the command log', async () => {
   assert.ok(bad.every((e) => !e.ok && e.error && !e.skipped));
   assert.strictEqual(runs[0].sql, 'SELECT 1');
 });
+
+// ---------- repair ----------
+
+function damagedHouse(g, hpShare) {
+  const s = g.state;
+  const spot = g.AOS.Engine.findBuildSpot(s, 1, 'house', g.AOS.Engine.homeOf(s, 1));
+  const b = g.AOS.Engine.createBuilding(s, 1, 'house', spot.x, spot.y);
+  b.progress = 1;
+  b.hp = g.AOS.Data.BUILDING_TYPES.house.hp * hpShare;
+  g.db.sync();
+  return b;
+}
+
+test('villagers repair a damaged building for half its cost share', async () => {
+  const g = await newGame();
+  const house = damagedHouse(g, 0.5);
+  const wood = g.state.players[1].res.wood;
+  const v = g.query("SELECT id FROM my_units WHERE type = 'villager' LIMIT 1").rows[0][0];
+  assert.ok(g.run(`UPDATE units SET task = 'repair', target_id = ${house.id} WHERE id = ${v}`).ok);
+  g.step(30);
+  assert.strictEqual(house.hp, g.AOS.Data.BUILDING_TYPES.house.hp);
+  assert.strictEqual(wood - g.state.players[1].res.wood, 7); // half of 30 wood for half the hp, whole units only
+  assert.strictEqual(eventMessages(g, 'repaired').length, 1);
+  assert.strictEqual(g.state.units[v].task, 'idle');
+});
+
+test('repair without a target goes to the nearest damaged own building', async () => {
+  const g = await newGame();
+  const house = damagedHouse(g, 0.2);
+  assert.ok(g.run("UPDATE units SET task = 'repair' WHERE type = 'villager' AND owner = 1").ok);
+  g.step(30);
+  assert.strictEqual(house.hp, g.AOS.Data.BUILDING_TYPES.house.hp);
+});
+
+test('repair is refused for full buildings and foundations', async () => {
+  const g = await newGame();
+  const tc = g.query("SELECT id FROM my_buildings WHERE type = 'town_center'").rows[0][0];
+  assert.strictEqual(errorKey(g.run(`UPDATE units SET task = 'repair', target_id = ${tc} WHERE type = 'villager'`)), 'err.notDamaged');
+  const house = damagedHouse(g, 0.5);
+  house.progress = 0.5;
+  assert.strictEqual(errorKey(g.run(`UPDATE units SET task = 'repair', target_id = ${house.id} WHERE type = 'villager'`)), 'err.notBuiltYet');
+});
+
+test('repair stops when the resources run out', async () => {
+  const g = await newGame();
+  const house = damagedHouse(g, 0.1);
+  g.state.players[1].res.wood = 3;
+  assert.ok(g.run(`UPDATE units SET task = 'repair', target_id = ${house.id} WHERE type = 'villager' AND owner = 1`).ok);
+  g.step(30);
+  assert.ok(house.hp < g.AOS.Data.BUILDING_TYPES.house.hp);
+  assert.ok(g.state.players[1].res.wood >= 0);
+  assert.ok(eventMessages(g, 'repairNoRes').length > 0);
+});
