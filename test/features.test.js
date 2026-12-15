@@ -140,10 +140,10 @@ test('after an attack order villagers return to gathering in hardcore, but go id
 
 // ---------- town hall ----------
 
-test('the town hall is hidden in standard mode, unique, and buildable in mission 4', async () => {
+test('the town hall is buildable in every mode and unique', async () => {
   const s = await newGame({ mode: 'standard' });
-  assert.strictEqual(errorKey(s.run("INSERT INTO buildings (type) VALUES ('town_hall')")), 'err.unknownBuilding');
-  assert.strictEqual(s.query("SELECT COUNT(*) FROM building_types WHERE type = 'town_hall'").rows[0][0], 0);
+  assert.ok(s.run("INSERT INTO buildings (type) VALUES ('town_hall')").ok);
+  assert.strictEqual(s.query("SELECT COUNT(*) FROM building_types WHERE type = 'town_hall'").rows[0][0], 1);
 
   const h = await newGame({ mode: 'hardcore' });
   Object.assign(h.state.players[1].res, rich);
@@ -151,12 +151,18 @@ test('the town hall is hidden in standard mode, unique, and buildable in mission
   assert.strictEqual(errorKey(h.run("INSERT INTO buildings (type) VALUES ('town_hall')")), 'err.maxPerPlayer');
   assert.strictEqual(errorKey(h.run("INSERT INTO buildings (type) VALUES ('town_hall'), ('town_hall')")), 'err.maxPerPlayer');
 
-  const AOS = loadGame();
-  const mission = AOS.Campaign.find((m) => m.id === 'administration');
-  const m = await newGame({ mode: 'standard', mission });
-  const r = m.run("INSERT INTO buildings (type) VALUES ('town_hall')");
-  assert.ok(r.ok, r.error);
-  assert.strictEqual(m.state.objectives.length, 4);
+});
+
+test('only in standard mode a finished town hall adds 5 gold every 30 seconds', async () => {
+  for (const [mode, perRound] of [['standard', 5], ['hardcore', 0]]) {
+    const g = await newGame({ mode });
+    giveTownHall(g);
+    const gold = g.state.players[1].res.gold;
+    g.step(29.5);
+    assert.strictEqual(g.state.players[1].res.gold, gold, mode);
+    g.step(31);
+    assert.strictEqual(g.state.players[1].res.gold, gold + 2 * perRound, mode);
+  }
 });
 
 // ---------- events ----------

@@ -97,7 +97,6 @@
       seed: 7741,
       size: 'small',
       enemy: 'none',
-      allowTownHall: true,
       startResources: { food: 300, wood: 400, gold: 100, stone: 200 },
       extraUnits: [{ type: 'villager', count: 3 }],
       objectives: [

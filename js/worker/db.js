@@ -127,7 +127,7 @@ CREATE TRIGGER tributes_delete BEFORE DELETE ON tributes ${g} BEGIN SELECT _aos_
           u.cost.stone || 0, u.trainTime, u.trainedAt,
         ]);
       }
-      for (const type of E.availableBuildingTypes(this.state)) {
+      for (const type of Object.keys(D.BUILDING_TYPES)) {
         const b = D.BUILDING_TYPES[type];
         db.run('INSERT INTO building_types VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [
           type, b.size, b.hp, b.cost.food || 0, b.cost.wood || 0, b.cost.gold || 0, b.cost.stone || 0, b.buildTime,

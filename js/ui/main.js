@@ -296,8 +296,6 @@
       lastSnapAt: performance.now(),
       snapInterval: 100,
     };
-    const mission = opts.missionId ? AOS.Campaign.find((c) => c.id === opts.missionId) : null;
-    editor.hiddenWords = new Set(opts.mode === 'standard' && !(mission && mission.allowTownHall) ? ['town_hall'] : []);
     $('menu-screen').hidden = true;
     $('game-screen').hidden = false;
     menuMusic(false);
@@ -570,7 +568,7 @@
   }
 
   function helperContext() {
-    return { world: renderer.world, hidden: editor.hiddenWords };
+    return { world: renderer.world };
   }
 
   function onHelperClick(e) {

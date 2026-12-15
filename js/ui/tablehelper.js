@@ -172,7 +172,7 @@
 
   function insertMenu(base, ctx) {
     if (base === 'buildings') {
-      const types = Object.keys(D.BUILDING_TYPES).filter((b) => !ctx.hidden.has(b));
+      const types = Object.keys(D.BUILDING_TYPES);
       return {
         title: t('helper.newBuilding'),
         groups: [

@@ -72,7 +72,6 @@
       events: [],
       ai: {},
       missionId: mission ? mission.id : null,
-      allowTownHall: !!(mission && mission.allowTownHall),
       schedules: {},
       schedulesBlocked: {},
       lastAttackAlert: {},
@@ -454,18 +453,11 @@
     return missing;
   }
 
-  function buildingAvailable(state, type) {
-    return !!D.BUILDING_TYPES[type] && (type !== 'town_hall' || state.mode !== 'standard' || state.allowTownHall);
-  }
-
-  function availableBuildingTypes(state) {
-    return Object.keys(D.BUILDING_TYPES).filter((t) => buildingAvailable(state, t));
-  }
 
   // Checks type, limits and cost; the footprint is checked by validateFootprint.
   function validateBuildingType(state, owner, type, reserved, pendingRects) {
     const def = D.BUILDING_TYPES[type];
-    if (!buildingAvailable(state, type)) return err('err.unknownBuilding', { type, list: availableBuildingTypes(state).join(', ') });
+    if (!def) return err('err.unknownBuilding', { type, list: Object.keys(D.BUILDING_TYPES).join(', ') });
     if (def.maxPerPlayer) {
       const count = Object.values(state.buildings).filter((b) => b.owner === owner && b.type === type).length
         + (pendingRects || []).filter((r) => r.type === type).length;
@@ -710,6 +702,14 @@
   function updateBuilding(state, b, dt) {
     if (b.progress < 1) return;
     const def = D.BUILDING_TYPES[b.type];
+    const income = modeRules(state).townHallGold;
+    if (income && b.type === 'town_hall') {
+      b.goldIn = (b.goldIn == null ? income.every : b.goldIn) - dt;
+      if (b.goldIn <= 1e-9) {
+        state.players[b.owner].res.gold += income.amount;
+        b.goldIn += income.every;
+      }
+    }
     if (b.queue.length) {
       const item = b.queue[0];
       const pop = populationOf(state, b.owner);
@@ -1380,8 +1380,6 @@
     validatePlacement,
     validateBuildingType,
     validateFootprint,
-    buildingAvailable,
-    availableBuildingTypes,
     findBuildSpot,
     homeOf,
     nearestBuilder,

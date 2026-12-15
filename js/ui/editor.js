@@ -55,7 +55,6 @@
       this.popup = popup;
       this.opts = opts;
       this.items = [];
-      this.hiddenWords = new Set();
       this.index = 0;
       this.history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
       this.historyPos = this.history.length;
@@ -190,7 +189,7 @@
     suggestions(ctx) {
       const p = ctx.prefix.toLowerCase();
       if (ctx.inString) {
-        return valueWords().filter((w) => w.startsWith(p) && w !== p && !this.hiddenWords.has(w)).map((w) => ({ text: w, kind: 'value' }));
+        return valueWords().filter((w) => w.startsWith(p) && w !== p).map((w) => ({ text: w, kind: 'value' }));
       }
       const tables = AOS.Schema.tables.map((t) => t.name);
       if (['FROM', 'INTO', 'UPDATE', 'JOIN'].includes(ctx.prevWord)) {

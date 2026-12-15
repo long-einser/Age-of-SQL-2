@@ -84,8 +84,9 @@
     MAP_SIZES: { small: 48, medium: 64, large: 96 },
     // tableHelper: clickable data tab that writes SQL for beginners.
     // assist: villagers resume their old work after building/fighting, new foundations get a builder automatically.
+    // townHallGold: a finished town hall adds `amount` gold every `every` seconds.
     MODES: {
-      standard: { pause: true, help: true, helpToggle: true, tableHelper: true, assist: true, eventsNeedTownHall: false, eventGold: 0 },
+      standard: { pause: true, help: true, helpToggle: true, tableHelper: true, assist: true, eventsNeedTownHall: false, eventGold: 0, townHallGold: { amount: 5, every: 30 } },
       hardcore: { pause: false, help: true, helpToggle: true, assist: true, eventsNeedTownHall: true, eventGold: 0 },
       ultra: { pause: false, help: false, helpToggle: false, assist: false, eventsNeedTownHall: true, eventGold: 0 },
       nightmare: { pause: false, help: false, helpToggle: false, assist: false, eventsNeedTownHall: true, eventGold: 1 },
