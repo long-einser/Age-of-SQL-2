@@ -11,6 +11,10 @@
   };
   const ECONOMY_SPLIT = { food: 0.4, wood: 0.35, gold: 0.15, stone: 0.1 };
   const WAR_SPLIT = { food: 0.4, wood: 0.25, gold: 0.28, stone: 0.07 };
+  // Repair below this hp share, while no enemy unit is within REPAIR_SAFE tiles and some of each cost resource is left.
+  const REPAIR_BELOW = 0.9;
+  const REPAIR_SAFE = 6;
+  const REPAIR_MIN_RES = 10;
 
   function tick(state) {
     if (state.result) return;
@@ -71,7 +75,14 @@
     for (const b of buildings) {
       if (b.progress >= 1) continue;
       const builders = villagers.filter((v) => v.task === 'build' && v.tid === b.id).length;
-      if (builders === 0) assignBuilder(state, b, villagers);
+      if (builders === 0) assignWorker(state, b, villagers, 'build');
+    }
+
+    // Damaged buildings get one repairer, the town center two, once the fighting around them is over.
+    for (const b of buildings) {
+      if (!needsRepair(state, P, b)) continue;
+      const repairers = villagers.filter((v) => v.task === 'repair' && v.tid === b.id).length;
+      if (repairers < (b.type === 'town_center' ? 2 : 1)) assignWorker(state, b, villagers, 'repair');
     }
 
     // Idle villagers go where they are needed most; large stockpiles get fewer workers.
@@ -151,20 +162,30 @@
     const spot = E.findBuildSpot(state, P, type, home);
     if (!spot) return;
     const b = E.placeBuilding(state, P, type, spot.x, spot.y);
-    assignBuilder(state, b, villagers);
+    assignWorker(state, b, villagers, 'build');
   }
 
-  function assignBuilder(state, b, villagers) {
+  function needsRepair(state, P, b) {
+    const def = D.BUILDING_TYPES[b.type];
+    if (b.progress < 1 || b.hp >= def.hp * REPAIR_BELOW) return false;
+    const res = state.players[P].res;
+    if (D.RESOURCES.some((r) => def.cost[r] && res[r] < REPAIR_MIN_RES)) return false;
+    const cx = b.x + b.size / 2, cy = b.y + b.size / 2;
+    return !Object.values(state.units).some((u) => !E.isAlly(state, P, u.owner) && Math.hypot(u.x - cx, u.y - cy) < REPAIR_SAFE);
+  }
+
+  // Sends the nearest villager that is not already building or repairing.
+  function assignWorker(state, b, villagers, task) {
     let best = null, bestD = Infinity;
     for (const v of villagers) {
-      if (v.task === 'build') continue;
+      if (v.task === 'build' || v.task === 'repair') continue;
       const d = E.distToRect(v.x, v.y, b.x, b.y, b.size);
       if (d < bestD) {
         bestD = d;
         best = v;
       }
     }
-    if (best) E.issueOrder(state, best, 'build', null, null, b.id);
+    if (best) E.issueOrder(state, best, task, null, null, b.id);
   }
 
   AOS.AI = { tick, LEVELS };

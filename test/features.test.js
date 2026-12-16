@@ -357,3 +357,24 @@ test('repair stops when the resources run out', async () => {
   assert.ok(g.state.players[1].res.wood >= 0);
   assert.ok(eventMessages(g, 'repairNoRes').length > 0);
 });
+
+test('the AI repairs its damaged buildings once no enemy is near', async () => {
+  const g = await newGame();
+  const tc = Object.values(g.state.buildings).find((b) => b.owner === 2 && b.type === 'town_center');
+  const full = g.AOS.Data.BUILDING_TYPES.town_center.hp;
+  tc.hp = full / 2;
+  const raider = Object.values(g.state.units).find((u) => u.owner === 1);
+  raider.x = tc.x + 1.5;
+  raider.y = tc.y + 3.5;
+  raider.task = 'move';
+  raider.tx = raider.x;
+  raider.ty = raider.y;
+  g.step(3);
+  assert.ok(!Object.values(g.state.units).some((u) => u.owner === 2 && u.task === 'repair'), 'repairs with an enemy next to it');
+
+  delete g.state.units[raider.id];
+  g.step(3);
+  assert.ok(Object.values(g.state.units).filter((u) => u.owner === 2 && u.task === 'repair').length >= 1);
+  g.step(60);
+  assert.ok(tc.hp > full / 2 + 200, `hp ${tc.hp}`);
+});
