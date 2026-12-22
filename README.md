@@ -63,10 +63,20 @@ In the game:
 | --- | --- |
 | `js/shared/` | Game rules, schema, campaign missions (used by UI, worker and tests) |
 | `js/worker/` | Map generator, engine, AI, SQLite layer, worker entry |
+| `assets/sprites/` | Rendered sprite sheets and ground textures (generated, see below) |
 | `js/ui/` | Renderer, sprites, SQL editor, HUD, LAN lobby and chat, texts (de/en), app shell |
 | `server/` | LAN server: WebSocket, lobby, room, game thread |
 | `tools/sprite-preview.html` | Preview of all sprites |
 | `test/` | Node tests (`npm test`) |
+
+## Sprites
+
+Buildings, units, trees and mines are 3D models written as Blender scripts (`tools/blender/`) and rendered to WebP sheets with 2 pixels per game pixel. A `*_team.webp` twin marks the pixels that take the player colour. To change them:
+
+1. Download the 1K JPGs (diffuse, normal GL, roughness) of the CC0 textures named in `tools/blender/kit.py`, `tools/blender/nodes.py` and `tools/build-terrain.py` from [Poly Haven](https://polyhaven.com/textures) and save them as `<name>_col.jpg`, `<name>_nor.jpg` and `<name>_rough.jpg` in one folder.
+2. Render (Blender 3.6, NVIDIA GPU with OptiX): `blender -b --factory-startup -P tools/blender/render.py -- <textures> <renders> 64 all-b all-n all-u`. Single jobs work too, e.g. `b:tower:ruin`.
+3. Pack (Python with Pillow and NumPy): `python tools/pack-sprites.py <renders>`; it needs all renders and writes `assets/sprites/` and `js/ui/sprite-atlas.js`.
+4. Ground textures: `python tools/build-terrain.py <textures>`.
 
 ## Tests
 

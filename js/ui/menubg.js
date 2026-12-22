@@ -3,7 +3,6 @@
   const AOS = (root.AOS = root.AOS || {});
   const BLUE = '#2f6fd6';
   const RED = '#c83232';
-  const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0 & 15;
 
   function terrain(x, y) {
     const lake = Math.hypot(x - 15, y - 3);
@@ -25,7 +24,7 @@
       for (let x = -reach; x < reach; x++) {
         const [cx, cy] = iso(x, y);
         if (cx < -64 || cx > canvas.width + 64 || cy < -32 || cy > canvas.height + 32) continue;
-        S.drawTerrain(ctx, terrain(x, y), cx, cy, hash(x, y), time);
+        S.drawTerrain(ctx, terrain(x, y), cx, cy, S.terrainSlot(x, y), time);
       }
     }
     const items = [];

@@ -12,6 +12,8 @@
 <body>
 <div id="info">-</div>
 <canvas id="c" width="1880" height="1240"></canvas>
+<script src="../js/shared/data.js"></script>
+<script src="../js/ui/sprite-atlas.js"></script>
 <script src="../js/ui/sprites.js"></script>
 <script>
 (function () {
@@ -25,7 +27,6 @@
   const RED = '#c83232';
 
   const iso = (ox, oy, x, y) => [ox + (x - y) * 32, oy + (x + y) * 16];
-  const variantOf = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0 & 15;
 
   // --- Section 1: 12x12 terrain patch with nodes, units, flag, corpses, projectiles
   const N = 12;
@@ -38,7 +39,6 @@
     if (x >= 9 && y >= 9) return 'sand';
     return 'grass';
   }
-  const NEIGHBOURS = [['ne', 0, -1], ['se', 1, 0], ['sw', 0, 1], ['nw', -1, 0]];
 
   const nodes = [
     ['tree', 0, 0, 0, 1], ['tree', 1, 0, 1, 1], ['tree', 0, 1, 2, 1], ['tree', 2, 0, 5, 1], ['tree', 1, 1, 8, 1],
@@ -51,15 +51,12 @@
   function drawPatch(ox, oy, t) {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const [cx, cy] = iso(ox, oy, x, y);
-      S.drawTerrain(ctx, terrainAt(x, y), cx, cy, variantOf(x, y), t);
+      S.drawTerrain(ctx, terrainAt(x, y), cx, cy, S.terrainSlot(x, y), t);
     }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const tr = terrainAt(x, y);
       const [cx, cy] = iso(ox, oy, x, y);
-      for (const [side, dx, dy] of NEIGHBOURS) {
-        const nb = terrainAt(x + dx, y + dy);
-        if (nb && nb !== tr) S.drawTerrainEdge(ctx, tr, nb, side, cx, cy);
-      }
+      for (const [over, bits] of S.terrainEdges(terrainAt, x, y)) S.drawTerrainEdge(ctx, tr, over, bits, S.terrainSlot(x, y), cx, cy);
     }
     const items = [];
     for (const [kind, x, y, variant, amount] of nodes) {
@@ -101,8 +98,9 @@
   const BUILD_CELLS = [
     ['town_center', 3, {}], ['town_hall', 3, {}], ['house', 2, {}], ['farm', 3, {}], ['barracks', 3, {}],
     ['archery_range', 3, { color: RED }], ['stable', 3, { color: RED }], ['tower', 1, {}], ['barracks', 3, { progress: 0.3, label: 'barracks 0.3' }],
-    ['house', 2, { progress: 0, label: 'house 0.0' }], ['house', 2, { progress: 0.75, label: 'house 0.75' }], ['tower', 1, { hpFrac: 0.2, color: RED, label: 'tower hp 0.2' }], ['farm', 3, { foodFrac: 0.3, label: 'farm food 0.3' }],
+    ['house', 2, { progress: 0.1, label: 'house 0.1' }], ['house', 2, { progress: 0.75, label: 'house 0.75' }], ['tower', 1, { hpFrac: 0.2, color: RED, label: 'tower hp 0.2' }], ['farm', 3, { foodFrac: 0.3, label: 'farm food 0.3' }],
     ['town_center', 3, { hpFrac: 0.4, color: RED, label: 'tc hp 0.4' }], ['stable', 3, { progress: 0.9, label: 'stable 0.9' }],
+    ['town_hall', 3, { hpFrac: 0.2, label: 'town_hall hp 0.2' }], ['town_hall', 3, { rubble: true, label: 'rubble 3' }], ['house', 2, { rubble: true, label: 'rubble 2' }], ['farm', 3, { rubble: true, label: 'farm ashes' }],
   ];
 
   function drawBuildings(x0, y0, t) {
@@ -113,12 +111,13 @@
       const half = size % 2 === 0 ? 16 : 0;
       const r = Math.ceil(size / 2) + 1;
       for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
-        S.drawTerrain(ctx, 'grass', cx + (a - b) * 32, cy + (a + b) * 16 + half, (a * 7 + b * 3 + i) & 15, t);
+        S.drawTerrain(ctx, 'grass', cx + (a - b) * 32, cy + (a + b) * 16 + half, S.terrainSlot(a + 8, b + 8), t);
       }
     });
     BUILD_CELLS.forEach(([type, size, o], i) => {
       const [cx, cy] = cellCenter(i);
-      S.drawBuilding(ctx, type, cx, cy, { size, color: o.color || BLUE, progress: o.progress == null ? 1 : o.progress, hpFrac: o.hpFrac == null ? 1 : o.hpFrac, time: t, foodFrac: o.foodFrac == null ? 1 : o.foodFrac });
+      if (o.rubble) S.drawRubble(ctx, type, size, cx, cy);
+      else S.drawBuilding(ctx, type, cx, cy, { size, color: o.color || BLUE, progress: o.progress == null ? 1 : o.progress, hpFrac: o.hpFrac == null ? 1 : o.hpFrac, time: t, foodFrac: o.foodFrac == null ? 1 : o.foodFrac });
       label(o.label || type, cx, y0 + Math.floor(i / cols) * ch + 196);
     });
   }

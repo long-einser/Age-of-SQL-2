@@ -13,10 +13,15 @@
     return { x: (a + b) / 2, y: (b - a) / 2 };
   }
 
-  function tileHash(x, y) {
-    let h = (x * 374761393 + y * 668265263) | 0;
-    h = (h ^ (h >>> 13)) * 1274126177;
-    return (h ^ (h >>> 16)) >>> 0;
+  const RUBBLE_MS = 180000;
+  const RUBBLE_FADE_MS = 10000;
+
+  const overlaps = (a, b) => a.x < b.x + b.size && b.x < a.x + a.size && a.y < b.y + b.size && b.y < a.y + a.size;
+
+  // Per tile: which neighbouring terrains spill over its edges.
+  function computeEdges(terrain, n) {
+    const at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n ? null : D.TERRAIN[terrain[y * n + x]]);
+    return Array.from({ length: n * n }, (_, i) => AOS.Sprites.terrainEdges(at, i % n, Math.floor(i / n)));
   }
 
   class Renderer {
@@ -52,6 +57,7 @@
       this.world = {
         size: init.size,
         terrain: init.terrain,
+        edges: computeEdges(init.terrain, init.size),
         nodes,
         units: new Map(),
         buildings: new Map(),
@@ -100,7 +106,11 @@
     onEvent(e, now) {
       const w = this.world;
       if (e.type === 'nodeGone') w.nodes.delete(e.id);
-      else if (e.type === 'destroyed') w.ghosts.delete(e.id);
+      else if (e.type === 'destroyed') {
+        w.ghosts.delete(e.id);
+        const spot = { type: e.building, x: e.x, y: e.y, size: e.size };
+        if (AOS.Player.isMe(e.owner) || this.footprintVisible(spot)) this.effects.push({ kind: 'rubble', spot, start: now, duration: RUBBLE_MS });
+      }
       else if (e.type === 'shot') {
         if (this.isVisibleWorld(e.fromX, e.fromY) || this.isVisibleWorld(e.toX, e.toY)) {
           this.effects.push({ kind: 'shot', projectile: e.kind, from: [e.fromX, e.fromY], to: [e.toX, e.toY], start: now, duration: 450 });
@@ -195,6 +205,7 @@
       const S = AOS.Sprites;
       const z = this.cam.zoom * this.dpr;
       const t = now / 1000;
+      S.setScale(z);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#0b0a08';
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -205,16 +216,21 @@
       const range = this.visibleTileRange();
       const alpha = Math.min(1, (now - w.snapAt) / snapInterval);
 
-      // Terrain.
+      // Terrain, then the soft edges between terrains.
+      const edges = [];
       for (let y = range.y0; y <= range.y1; y++) {
         for (let x = range.x0; x <= range.x1; x++) {
           const i = y * n + x;
           if (!w.explored[i]) continue;
           const p = toScreen(x + 0.5, y + 0.5);
           if (!this.onScreen(p.x, p.y, 40)) continue;
-          S.drawTerrain(ctx, D.TERRAIN[w.terrain[i]], p.x, p.y, tileHash(x, y) & 15, t);
+          const terrain = D.TERRAIN[w.terrain[i]];
+          const slot = S.terrainSlot(x, y);
+          S.drawTerrain(ctx, terrain, p.x, p.y, slot, t);
+          for (const [over, bits] of w.edges[i]) edges.push([terrain, over, bits, slot, p.x, p.y]);
         }
       }
+      for (const e of edges) S.drawTerrainEdge(ctx, ...e);
       if (this.showGrid) this.drawGrid(range);
 
       // Objects sorted back to front.
@@ -239,6 +255,20 @@
       }
       this.effects = this.effects.filter((e) => now - e.start < e.duration);
       for (const e of this.effects) {
+        if (e.kind === 'rubble') {
+          const s = e.spot;
+          if ([...w.buildings.values()].some((b) => overlaps(b, s))) continue;
+          objects.push({
+            depth: s.x + s.y,
+            draw: () => {
+              const p = toScreen(s.x + s.size / 2, s.y + s.size / 2);
+              if (!this.onScreen(p.x, p.y, s.size * 64)) return;
+              ctx.globalAlpha = Math.min(1, (e.duration - (now - e.start)) / RUBBLE_FADE_MS);
+              S.drawRubble(ctx, s.type, s.size, p.x, p.y);
+              ctx.globalAlpha = 1;
+            },
+          });
+        }
         if (e.kind === 'corpse') {
           objects.push({
             depth: e.x + e.y - 0.1,
@@ -304,7 +334,7 @@
       ctx.globalAlpha = 1;
       if (this.selectedId === b.id) this.drawSelection(c.x, c.y, b.size);
       if (!ghost && (b.hp < b.maxHp * 0.999 || this.selectedId === b.id) && b.progress >= 1) {
-        this.drawHpBar(c.x, c.y - b.size * 16 - 30, b.hp / b.maxHp, b.owner, 40);
+        this.drawHpBar(c.x, c.y - AOS.Sprites.buildingTop(b.type) - 8, b.hp / b.maxHp, b.owner, 40);
       }
       if (b.progress < 1 && !ghost) this.drawProgressBar(c.x, c.y - b.size * 8 - 18, b.progress);
       if (b.rallyX != null && this.selectedId === b.id) {
