@@ -446,7 +446,9 @@
       const saved = saveHighscore(o.mode, entry);
       extra = `<h3>${AOS.HudUtil.esc(t('menu.highscores', { mode: t('mode.' + o.mode) }))}</h3>` + AOS.Hud.highscoreTable(saved.list, saved.rank);
     }
+    const nextId = m.result === 'victory' ? AOS.nextMissionId(game.missionId) : null;
     showModal(AOS.Hud.endScreen(m.result, m.stats, m.time, game.missionId, m.defender) + extra, [
+      ...(nextId ? [[t('menu.nextMission'), () => startGame(Object.assign({}, game.opts, { missionId: nextId }))]] : []),
       [t('menu.restart'), () => startGame(game.opts)],
       [t('menu.quit'), quitToMenu],
     ]);

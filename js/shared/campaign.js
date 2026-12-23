@@ -112,4 +112,11 @@
   // missions were inserted in front of it.
   AOS.isMissionUnlocked = (index, done) =>
     index === 0 || done.includes(AOS.Campaign[index - 1].id) || AOS.Campaign.slice(index).some((m) => done.includes(m.id));
+
+  // Id of the mission after `id`, or null after the last one and outside the campaign.
+  AOS.nextMissionId = (id) => {
+    const index = AOS.Campaign.findIndex((m) => m.id === id);
+    const next = index < 0 ? null : AOS.Campaign[index + 1];
+    return next ? next.id : null;
+  };
 })(typeof self !== 'undefined' ? self : globalThis);

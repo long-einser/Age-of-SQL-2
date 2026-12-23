@@ -64,3 +64,10 @@ test('missions open one after another and stay open for older saves', () => {
   // A save from the old four-mission campaign: settlement and border_watch done.
   assert.deepStrictEqual(open(['settlement', 'border_watch']), ['arrival', 'settlement', 'supplies', 'village', 'recruits', 'border_watch', 'conquest']);
 });
+
+test('each mission leads to the next one, the last one to none', () => {
+  AOS.Campaign.forEach((m, i) => {
+    assert.strictEqual(AOS.nextMissionId(m.id), i + 1 < AOS.Campaign.length ? AOS.Campaign[i + 1].id : null);
+  });
+  assert.strictEqual(AOS.nextMissionId(null), null);
+});
