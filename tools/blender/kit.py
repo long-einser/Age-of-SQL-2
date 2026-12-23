@@ -107,8 +107,8 @@ class Scene:
         s.render.resolution_percentage = 100
         self.cam.data.ortho_scale = max(w, h) / PX_PER_UNIT
         rot = self.cam.rotation_euler.to_matrix()
-        self.cam.location = (rot @ Vector(((w / 2 - ax) / PX_PER_UNIT, (ay - h / 2) / PX_PER_UNIT, 0))) + rot @ Vector((0, 0, 30))
-        self.cam.data.clip_end = 100
+        self.cam.location = (rot @ Vector(((w / 2 - ax) / PX_PER_UNIT, (ay - h / 2) / PX_PER_UNIT, 0))) + rot @ Vector((0, 0, 60))
+        self.cam.data.clip_end = 200
         folder, name = os.path.split(path)
         os.makedirs(folder, exist_ok=True)
         self.mask_out.base_path = folder

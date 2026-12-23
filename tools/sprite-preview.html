@@ -56,7 +56,7 @@
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const tr = terrainAt(x, y);
       const [cx, cy] = iso(ox, oy, x, y);
-      for (const [over, bits] of S.terrainEdges(terrainAt, x, y)) S.drawTerrainEdge(ctx, tr, over, bits, S.terrainSlot(x, y), cx, cy);
+      for (const [over, bits] of S.terrainEdges(terrainAt, x, y)) S.drawTerrainEdge(ctx, tr, over, bits, S.terrainSlot(x, y), cx, cy, t);
     }
     const items = [];
     for (const [kind, x, y, variant, amount] of nodes) {
@@ -83,7 +83,7 @@
       items.push({ d: x + y, draw: () => { const p = iso(ox, oy, x, y); S.drawUnit(ctx, type, p[0], p[1], color, { dir: Math.PI * 0.6, anim: 'attack', t: t + i * 0.4 }); } });
       items.push({ d: 100, draw: () => {
         const a = iso(ox, oy, x, y), b = iso(ox, oy, target[0], target[1]);
-        S.drawProjectile(ctx, proj, a[0], a[1] - 18, b[0], b[1] - 18, (t * 0.9 + i * 0.5) % 1);
+        S.drawProjectile(ctx, proj, a[0], a[1] - 13, b[0], b[1] - 9, (t * 0.9 + i * 0.5) % 1);
       } });
     });
     items.push({ d: target[0] + target[1], draw: () => { const p = iso(ox, oy, target[0], target[1]); S.drawUnit(ctx, 'swordsman', p[0], p[1], RED, { dir: -Math.PI / 2, anim: 'idle', t }); } });

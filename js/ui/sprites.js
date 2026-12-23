@@ -268,7 +268,12 @@
   const TILE_CH = 36;
   const TILE_OX = 34;
   const TILE_OY = 18;
-  const WATER_FRAMES = 8;
+  const WATER_PERIOD = 8;
+  const WATER_COLS = 4;
+  const WATER_FRAMES = 12;
+  const WATER_FPS = 4;
+  const SURF_FRAMES = 12;
+  const SURF_FPS = 3;
 
   // Neighbours in the order of the bits used by drawTerrainEdge.
   const NEIGHBOURS = [[0, -1], [1, 0], [0, 1], [-1, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -293,8 +298,8 @@
 
   // Draws one tile of a ground texture at (0, 0) of g, at `res` pixels per game pixel.
   function warpTile(g, src, slot, res, ox, oy, overlap) {
-    const n = src.size / PERIOD; // texture pixels per tile
-    const tx = slot % PERIOD, ty = Math.floor(slot / PERIOD);
+    const n = src.size / src.period; // texture pixels per tile
+    const tx = (slot % PERIOD) % src.period, ty = Math.floor(slot / PERIOD) % src.period;
     g.save();
     g.setTransform(res, 0, 0, res, ox, oy);
     diamondPath(g, overlap);
@@ -314,16 +319,17 @@
     const s = images.get('terrain/' + terrain);
     if (!s) return null;
     const water = terrain === 'water';
-    const size = water ? s.full.width / 4 : s.full.width;
-    const pad = Math.ceil((size / PERIOD) * 0.15);
+    const size = water ? s.full.width / WATER_COLS : s.full.width;
+    const period = water ? WATER_PERIOD : PERIOD;
+    const pad = Math.ceil((size / period) * 0.15);
     const img = makeCanvas(size + 2 * pad, size + 2 * pad);
     const g = img.getContext('2d');
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
-        g.drawImage(s.full, water ? (frame % 4) * size : 0, water ? Math.floor(frame / 4) * size : 0, size, size, pad + i * size, pad + j * size, size, size);
+        g.drawImage(s.full, water ? (frame % WATER_COLS) * size : 0, water ? Math.floor(frame / WATER_COLS) * size : 0, size, size, pad + i * size, pad + j * size, size, size);
       }
     }
-    src = { img, size, pad };
+    src = { img, size, pad, period };
     terrainSources.set(key, src);
     return src;
   }
@@ -336,11 +342,12 @@
     if (!a) {
       const src = terrainSource(terrain, frame);
       if (!src) return null;
-      a = makeCanvas(PERIOD * TILE_CW * res, PERIOD * TILE_CH * res);
+      const n = src.period;
+      a = makeCanvas(n * TILE_CW * res, n * TILE_CH * res);
       const g = a.getContext('2d');
       g.imageSmoothingQuality = 'high';
-      for (let slot = 0; slot < PERIOD * PERIOD; slot++) {
-        warpTile(g, src, slot, res, (slot % PERIOD) * TILE_CW * res, Math.floor(slot / PERIOD) * TILE_CH * res, GROUND_OVERLAP);
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) warpTile(g, src, y * PERIOD + x, res, x * TILE_CW * res, y * TILE_CH * res, GROUND_OVERLAP);
       }
       terrainAtlases.set(key, a);
     }
@@ -348,15 +355,26 @@
   }
 
   function drawTerrain(ctx, terrain, cx, cy, slot, time) {
+    const res = drawScale > 0.8 ? RES : 1;
     const water = terrain === 'water';
-    const res = !water && drawScale > 0.8 ? RES : 1;
-    const a = terrainAtlas(terrain, water ? Math.floor((time || 0) * 5) % WATER_FRAMES : 0, res);
-    if (!a) return;
-    ctx.drawImage(a, (slot % PERIOD) * TILE_CW * res, Math.floor(slot / PERIOD) * TILE_CH * res, TILE_CW * res, TILE_CH * res,
-      Math.round(cx) - TILE_OX, Math.round(cy) - TILE_OY, TILE_CW, TILE_CH);
+    const n = water ? WATER_PERIOD : PERIOD;
+    const put = (frame) => {
+      const a = terrainAtlas(terrain, frame, res);
+      if (!a) return;
+      ctx.drawImage(a, ((slot % PERIOD) % n) * TILE_CW * res, (Math.floor(slot / PERIOD) % n) * TILE_CH * res, TILE_CW * res, TILE_CH * res,
+        Math.round(cx) - TILE_OX, Math.round(cy) - TILE_OY, TILE_CW, TILE_CH);
+    };
+    if (!water) return put(0);
+    // Blending two frames keeps the waves moving smoothly between them.
+    const f = (time || 0) * WATER_FPS;
+    const prev = ctx.globalAlpha;
+    put(Math.floor(f) % WATER_FRAMES);
+    ctx.globalAlpha = prev * (f % 1);
+    put((Math.floor(f) + 1) % WATER_FRAMES);
+    ctx.globalAlpha = prev;
   }
 
-  const edgeTiles = new LruCache(1500);
+  const edgeTiles = new LruCache(3000);
 
   // Periodic wobble in -1..1 that keeps the edge line continuous from tile to tile.
   function wobble(x, y) {
@@ -364,56 +382,98 @@
     return (Math.sin(k * (5 * x + 3 * y)) + Math.sin(k * (-4 * x + 9 * y) + 1.3) + Math.sin(k * (17 * x + 11 * y) + 2.1) * 0.7 + Math.sin(k * (-23 * x + 29 * y) + 0.4) * 0.5) / 3.2;
   }
 
-  // Alpha mask: how far the neighbours marked in `bits` reach into this tile.
-  function edgeMask(bits, slot, reach, overlap) {
+  // Fills a tile-sized canvas; paint(rgba, i, dist, wave) sets pixel i, which is `dist` tiles away from
+  // the neighbours marked in `bits`; `wave` is the wobble of the edge line there.
+  // Translucent layers get a faint rim: a full overlap would show as light seams, none as dark ones when zoomed.
+  function paintEdge(bits, slot, overlap, paint, translucent) {
     const c = makeCanvas(TILE_CW, TILE_CH);
     const g = c.getContext('2d');
     const img = g.createImageData(TILE_CW, TILE_CH);
     const ox = slot % PERIOD, oy = Math.floor(slot / PERIOD);
+    const near = NEIGHBOURS.filter((_, i) => bits & (1 << i));
+    const o = overlap / TILE_W;
     for (let py = 0; py < TILE_CH; py++) {
       for (let px = 0; px < TILE_CW; px++) {
         const a = (px + 0.5 - TILE_OX) / TILE_W, b = (py + 0.5 - TILE_OY) / TILE_H;
-        if (Math.abs(a) + Math.abs(b) > 0.5 + overlap / TILE_W) continue;
-        const x = clamp01(b + a + 0.5), y = clamp01(b - a + 0.5);
+        const u = b + a + 0.5, v = b - a + 0.5;
+        if (u < -o || v < -o || u >= 1 + o || v >= 1 + o) continue;
+        const x = clamp01(u), y = clamp01(v);
         let dist = 9;
-        NEIGHBOURS.forEach(([nx, ny], i) => {
-          if (!(bits & (1 << i))) return;
+        for (const [nx, ny] of near) {
           const dx = nx < 0 ? x : nx > 0 ? 1 - x : 0;
           const dy = ny < 0 ? y : ny > 0 ? 1 - y : 0;
           dist = Math.min(dist, Math.hypot(dx, dy));
-        });
-        const edge = reach + 0.13 * wobble(ox + x, oy + y);
-        img.data[(py * TILE_CW + px) * 4 + 3] = 255 * clamp01((edge - dist) / 0.1 + 0.5);
+        }
+        const i = (py * TILE_CW + px) * 4;
+        paint(img.data, i, dist, wobble(ox + x, oy + y), ox + x, oy + y);
+        if (translucent && (u < 0 || v < 0 || u >= 1 || v >= 1)) img.data[i + 3] *= 0.35;
       }
     }
     g.putImageData(img, 0, 0);
     return c;
   }
 
+  const EDGE_REACH = 0.24;
+  const edgeLine = (wave) => EDGE_REACH + 0.13 * wave;
+
+  // Shallow water over the sandy bottom, fading out one tile from the shore.
+  const shallows = (bits, slot) => paintEdge(bits, slot, 1.5, (d, i, dist, wave) => {
+    const t = clamp01((dist - edgeLine(wave)) / (0.98 - edgeLine(wave)));
+    d[i] = 132 - 84 * t;
+    d[i + 1] = 146 - 26 * t;
+    d[i + 2] = 116 + 4 * t;
+    d[i + 3] = 225 * (1 - t) ** 1.25;
+  }, true);
+
+  // Foam line that laps at the shore, plus a fainter one rolling in behind it.
+  const surf = (bits, slot, frame) => paintEdge(bits, slot, 1.5, (d, i, dist, wave, x, y) => {
+    const k = TAU / PERIOD;
+    const phase = (frame / SURF_FRAMES) * TAU + 2 * Math.sin(k * (2 * x - 3 * y)) + 1.5 * Math.sin(k * (4 * x + 2 * y) + 1);
+    const holes = 0.62 + 0.38 * Math.sin(k * (37 * x + 21 * y) + 3 * wave) * Math.sin(k * (-19 * x + 41 * y) + 1.1);
+    const shore = dist - edgeLine(wave) - 0.035 - 0.025 * Math.sin(phase);
+    const roll = (((phase / TAU) % 1) + 1) % 1;
+    const wash = dist - edgeLine(wave) - 0.40 + 0.32 * roll;
+    const band = (v, w) => clamp01(1 - Math.abs(v) / w);
+    d[i] = 214;
+    d[i + 1] = 222;
+    d[i + 2] = 208;
+    d[i + 3] = 255 * holes * Math.max(0.62 * band(shore, 0.045), 0.30 * band(wash, 0.04) * Math.sin(roll * Math.PI));
+  }, true);
+
   // Lets a terrain spill over from the neighbours marked in `bits` (see NEIGHBOURS).
   // Draw all edges after all ground tiles, otherwise the next tile cuts a dark seam into them.
-  function drawTerrainEdge(ctx, terrain, over, bits, slot, cx, cy) {
+  function drawTerrainEdge(ctx, terrain, over, bits, slot, cx, cy, time) {
     const src = terrainSource(over, 0);
     if (!src) return;
-    const tile = edgeTiles.get(terrain + '|' + over + '|' + bits + '|' + slot, () => {
+    const x = Math.round(cx) - TILE_OX, y = Math.round(cy) - TILE_OY;
+    const shore = terrain === 'water';
+    const key = bits + '|' + slot;
+    if (shore) {
+      ctx.drawImage(edgeTiles.get('shallows|' + key, () => shallows(bits, slot)), x, y);
+      // Tiles change frames at different moments; building a whole coast at once would make the game stutter.
+      const frame = Math.floor((time || 0) * SURF_FPS + ((slot * 0.618) % 1)) % SURF_FRAMES;
+      ctx.drawImage(edgeTiles.get('surf|' + frame + '|' + key, () => surf(bits, slot, frame)), x, y);
+    }
+    ctx.drawImage(edgeTiles.get(terrain + '|' + over + '|' + key, () => {
       const c = makeCanvas(TILE_CW, TILE_CH);
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
       warpTile(g, src, slot, 1, 0, 0, EDGE_OVERLAP);
-      g.globalCompositeOperation = 'destination-in';
-      g.drawImage(edgeMask(bits, slot, 0.24, EDGE_OVERLAP * 2), 0, 0);
-      if (terrain === 'water') { // wet, foamy rim outside the shore
-        g.globalCompositeOperation = 'destination-over';
-        const foam = edgeMask(bits, slot, 0.34, 0);
-        const f = foam.getContext('2d');
-        f.globalCompositeOperation = 'source-in';
-        f.fillStyle = 'rgba(176,190,170,0.5)';
-        f.fillRect(0, 0, TILE_CW, TILE_CH);
-        g.drawImage(foam, 0, 0);
+      if (shore) { // wet ground along the waterline
+        g.globalCompositeOperation = 'source-atop';
+        g.drawImage(paintEdge(bits, slot, EDGE_OVERLAP * 2, (d, i, dist, wave) => {
+          d[i] = 38;
+          d[i + 1] = 32;
+          d[i + 2] = 22;
+          d[i + 3] = 120 * clamp01(1 - (edgeLine(wave) - dist) / 0.12);
+        }), 0, 0);
       }
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(paintEdge(bits, slot, EDGE_OVERLAP * 2, (d, i, dist, wave) => {
+        d[i + 3] = 255 * clamp01((edgeLine(wave) - dist) / 0.1 + 0.5);
+      }), 0, 0);
       return c;
-    });
-    ctx.drawImage(tile, Math.round(cx) - TILE_OX, Math.round(cy) - TILE_OY);
+    }), x, y);
   }
 
   // Edges of tile (x, y) as [terrain, bits] pairs in drawing order; at(x, y) returns a terrain name or null.
@@ -593,7 +653,7 @@
     const dx = x2 - x1;
     const dy = y2 - y1;
     const bolt = kind === 'bolt';
-    const h = Math.min(bolt ? 25 : 70, Math.hypot(dx, dy) * (bolt ? 0.1 : 0.28));
+    const h = Math.min(bolt ? 10 : 34, Math.hypot(dx, dy) * (bolt ? 0.04 : 0.15));
     const x = x1 + dx * f;
     const y = y1 + dy * f - h * 4 * f * (1 - f);
     const ang = Math.atan2(dy - h * 4 * (1 - 2 * f), dx);
@@ -601,16 +661,16 @@
     ctx.translate(x, y);
     ctx.rotate(ang);
     if (bolt) {
-      line(ctx, -5, 0, 3, 0, '#2a1c10', 2.2);
-      line(ctx, -5, 0, 3, 0, '#6a5034', 1.2);
-      poly(ctx, [[3, -1.8], [6.5, 0], [3, 1.8]], '#8a9098', '#2a2a30', 0.6);
-      poly(ctx, [[-5, 0], [-6.5, -1.8], [-3.5, 0], [-6.5, 1.8]], '#d8d0b8');
+      line(ctx, -3.5, 0, 2, 0, '#2a1c10', 1.7);
+      line(ctx, -3.5, 0, 2, 0, '#7a5c3a', 0.8);
+      poly(ctx, [[2, -1.3], [4.5, 0], [2, 1.3]], '#a8aeb6', '#2a2a30', 0.4);
+      poly(ctx, [[-3.2, 0], [-4.8, -1.4], [-2, 0], [-4.8, 1.4]], '#e4dcc4');
     } else {
-      line(ctx, -9, 0, 3, 0, '#2a1c10', 1.8);
-      line(ctx, -9, 0, 3, 0, '#9a7044', 0.9);
-      poly(ctx, [[3, -1.5], [6.5, 0], [3, 1.5]], '#b8bec6', '#2a2a30', 0.6);
-      poly(ctx, [[-9, 0], [-11.5, -2.2], [-7, 0]], '#f0ece0');
-      poly(ctx, [[-9, 0], [-11.5, 2.2], [-7, 0]], '#c83a2a');
+      line(ctx, -5.5, 0, 2.5, 0, '#2a1c10', 1.4);
+      line(ctx, -5.5, 0, 2.5, 0, '#a87c4c', 0.7);
+      poly(ctx, [[2.5, -1.2], [5, 0], [2.5, 1.2]], '#c4cad2', '#2a2a30', 0.4);
+      poly(ctx, [[-5, 0], [-7, -1.6], [-3.6, 0]], '#f0ece0');
+      poly(ctx, [[-5, 0], [-7, 1.6], [-3.6, 0]], '#c83a2a');
     }
     ctx.restore();
   }

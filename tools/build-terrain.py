@@ -11,7 +11,7 @@ from PIL import Image
 TEX = sys.argv[1]
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sprites', 'terrain')
 N = 1024
-WATER_N, WATER_FRAMES = 512, 8
+WATER_N, WATER_COLS, WATER_ROWS = 512, 4, 3
 
 
 def load(name, kind, reps):
@@ -70,20 +70,27 @@ save('dirt', (soil * (1 - m) + stones * m) * (0.9 + 0.2 * big[..., None]))
 sand = recolour(load('sand_01', 'col', 2), (176, 158, 116), 0.8) * lit('sand_01', 2, 0.4)
 save('sand', sand * (0.88 + 0.24 * mid[..., None]))
 
-# Water: waves with whole periods in space and time, so tiles and frames loop.
-rng = np.random.default_rng(7)
+# Water: wind waves with whole periods in space and time, so tiles and frames loop. One frame covers 8 x 8 tiles.
+rng = np.random.default_rng(11)
 y, x = np.mgrid[0:WATER_N, 0:WATER_N] / WATER_N * 2 * np.pi
-waves = [(int(a), int(b), rng.uniform(0, 6.3), int(rng.choice([1, 1, 2]))) for a, b in rng.integers(-46, 47, (70, 2)) if 14 < np.hypot(a, b) < 50]
-depth = np.asarray(Image.fromarray(big.astype('float32')).resize((WATER_N, WATER_N)))[..., None]
+waves = []
+while len(waves) < 220:
+    k, turn = 9 * (85 / 9) ** rng.uniform(), rng.normal(0.35, 0.8)
+    a, b = round(k * np.cos(turn)), round(k * np.sin(turn))
+    k = np.hypot(a, b)
+    if k >= 7:
+        waves.append((a / k, b / k, a * x + b * y + rng.uniform(0, 6.3), -max(1, round(np.sqrt(k / 14))), k ** -0.2))
+norm = np.sqrt(sum(w[4] ** 2 for w in waves) / 2)
 frames = []
-for i in range(WATER_FRAMES):
-    t = i / WATER_FRAMES * 2 * np.pi
-    hx = sum(np.cos(a * x + b * y + p + s * t) * a / np.hypot(a, b) for a, b, p, s in waves)
-    hy = sum(np.cos(a * x + b * y + p + s * t) * b / np.hypot(a, b) for a, b, p, s in waves)
-    k = np.sqrt(len(waves) / 2)
-    slope = (-0.8 * hx + 0.6 * hy) / k
-    glint = np.clip(slope - 1.9, 0, 1)[..., None]
-    base = np.array((30, 58, 66)) / 255 * (0.82 + 0.36 * depth) * (1 + 0.16 * slope[..., None])
-    frames.append(base + glint * np.array((0.55, 0.62, 0.62)))
-save('water', np.vstack([np.hstack(frames[0:4]), np.hstack(frames[4:8])]), 76)
+for i in range(WATER_COLS * WATER_ROWS):
+    t = i / (WATER_COLS * WATER_ROWS) * 2 * np.pi
+    hx, hy = (sum(w[4] * w[axis] * np.cos(w[2] + w[3] * t) for w in waves) / norm for axis in (0, 1))
+    slope = -0.85 * hx + 0.5 * hy
+    crest = np.clip(slope, 0, None)[..., None] ** 1.5
+    trough = np.clip(-slope, 0, None)[..., None]
+    glint = np.clip(slope - 1.75, 0, 1)[..., None] ** 1.4
+    base = np.array((27, 60, 72)) / 255
+    frames.append(base * (1 - 0.20 * trough) + crest * np.array((0.050, 0.075, 0.080)) + glint * np.array((0.55, 0.60, 0.58)))
+rows = [np.hstack(frames[r * WATER_COLS:(r + 1) * WATER_COLS]) for r in range(WATER_ROWS)]
+save('water', np.vstack(rows), 74)
 print({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in os.listdir(OUT)}, 'KB')

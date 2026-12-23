@@ -181,7 +181,7 @@
       let best = null, bestD = 22;
       for (const u of w.units.values()) {
         const p = this.worldToView(u.drawX != null ? u.drawX : u.x, u.drawY != null ? u.drawY : u.y);
-        const d = Math.hypot(p.x - mx, p.y - 14 * this.cam.zoom - my);
+        const d = Math.hypot(p.x - mx, p.y - 8 * this.cam.zoom - my);
         if (d < bestD * this.cam.zoom) {
           bestD = d / this.cam.zoom;
           best = { kind: 'unit', entity: u };
@@ -230,7 +230,7 @@
           for (const [over, bits] of w.edges[i]) edges.push([terrain, over, bits, slot, p.x, p.y]);
         }
       }
-      for (const e of edges) S.drawTerrainEdge(ctx, ...e);
+      for (const e of edges) S.drawTerrainEdge(ctx, ...e, t);
       if (this.showGrid) this.drawGrid(range);
 
       // Objects sorted back to front.
@@ -287,11 +287,19 @@
         if (e.kind !== 'shot') continue;
         const a = toScreen(e.from[0], e.from[1]);
         const b = toScreen(e.to[0], e.to[1]);
-        S.drawProjectile(ctx, e.projectile, a.x, a.y - 18, b.x, b.y - 14, (now - e.start) / e.duration);
+        S.drawProjectile(ctx, e.projectile, a.x, a.y - this.launchHeight(e.from), b.x, b.y - 9, (now - e.start) / e.duration);
       }
 
       this.drawFog(range);
       this.drawOverlays();
+    }
+
+    // Buildings shoot from their battlements, units from the shoulder.
+    launchHeight([x, y]) {
+      for (const b of this.world.buildings.values()) {
+        if (x > b.x && x < b.x + b.size && y > b.y && y < b.y + b.size) return AOS.Sprites.buildingTop(b.type) * 0.6;
+      }
+      return 13;
     }
 
     visibleTileRange() {
@@ -346,12 +354,12 @@
     drawUnit(u, t) {
       const p = toScreen(u.drawX, u.drawY);
       if (!this.onScreen(p.x, p.y, 60)) return;
-      if (this.selectedId === u.id) this.drawSelection(p.x, p.y, 0.5);
+      if (this.selectedId === u.id) this.drawSelection(p.x, p.y, 0.25);
       AOS.Sprites.drawUnit(this.ctx, u.type, p.x, p.y, D.PLAYER_COLORS[u.owner], {
         dir: u.dir, anim: u.anim, t: t + (u.id % 7) * 0.13, carry: u.carry,
       });
       if (u.hp < u.maxHp || this.selectedId === u.id) {
-        const top = u.type === 'rider' ? 46 : 36;
+        const top = u.type === 'rider' ? 27 : 21;
         this.drawHpBar(p.x, p.y - top, u.hp / u.maxHp, u.owner, 22);
       }
     }
